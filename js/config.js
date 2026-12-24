@@ -11,8 +11,8 @@ const TIMING = {
   starTap: ['lift', 'arrive', 'crown', 'pushToGift', 'giftReady'],
   giftTap: ['firstLaunch', 'firstBurst', 'beamOff', 'frameSet', 'signature', 'greeting', 'panel', 'panelReady'],
 };
-export const CARD_KEYS = ['sender', 'title', 'message', 'signOff', 'musicId'];
-export const TEXT_KEYS = ['sender', 'title', 'message', 'signOff'];
+export const CARD_KEYS = ['sender', 'title', 'message', 'musicId'];
+export const TEXT_KEYS = ['sender', 'title', 'message'];
 
 /** 音源は同じサイト内の相対パスだけを許可する。 */
 export function isLocalPath(src) {
@@ -68,9 +68,9 @@ export function validateConfig(c) {
       }
     }
   }
-  for (const k of ['displayFont', 'ledFont', 'ledTitle', 'ledName', 'bodyFont', 'gold', 'text', 'panel', 'button']) need(typeof c.style[k] === 'string', `style.${k} がありません`);
+  for (const k of ['displayFont', 'ledFont', 'ledTitle', 'ledMessage', 'ledName', 'bodyFont', 'gold', 'text', 'panel', 'button']) need(typeof c.style[k] === 'string', `style.${k} がありません`);
   for (const k of ['hold', 'morph']) need(isNum(c.timingMs.droneShow?.[k]) && c.timingMs.droneShow[k] >= 300, `timingMs.droneShow.${k} は 300 以上の数値です`);
-  for (const k of ['ledTitle', 'ledName']) need(/^#[0-9a-f]{6}$/i.test(c.style[k]), `style.${k} は #RRGGBB の形で指定してください`);
+  for (const k of ['ledTitle', 'ledMessage', 'ledName']) need(/^#[0-9a-f]{6}$/i.test(c.style[k]), `style.${k} は #RRGGBB の形で指定してください`);
   for (const k of TEXT_KEYS) {
     const l = c.limits[k];
     need(isObj(l) && Number.isInteger(l.maxChars) && l.maxChars > 0 && Number.isInteger(l.maxLines) && l.maxLines > 0, `limits.${k} が不正です`);
@@ -118,7 +118,7 @@ export function normalizeText(s) {
 /** 戻り値: null（合格）または { code:'required'|'tooLong'|'lineLimit', max } */
 export function checkText(key, value, limits) {
   const v = normalizeText(value);
-  if (!v) return key === 'signOff' ? null : { code: 'required' };
+  if (!v) return { code: 'required' };
   const { maxChars, maxLines } = limits[key];
   if (v.split('\n').length > maxLines) return { code: 'lineLimit', max: maxLines };
   if (graphemes(v.replace(/\n/g, '')).length > maxChars) return { code: 'tooLong', max: maxChars };

@@ -3,13 +3,13 @@ import { loadConfig, fill } from './config.js';
 import { readCard } from './share.js';
 import { CardAudio } from './audio.js';
 import { Editor, errorText, guardIme } from './editor.js';
-import { layoutText, textWidth } from './lettering.js';
+import { layoutText, layoutMessage } from './lettering.js';
 import { Drones } from './drones.js';
 import { clamp, smooth, reducedVeil } from './shots.js';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
-const ui = Object.fromEntries(['app', 'stage', 'drones', 'intro', 'introName', 'introLine', 'starHit', 'giftHit', 'starHint', 'giftHint', 'giftPointer', 'giftRings', 'greetScroll', 'title', 'message', 'signOff', 'signature', 'signatureText', 'audioBtn', 'langBtn', 'langMenu', 'previewBack', 'panel', 'createPrompt', 'arrows', 'newSender', 'createBtn', 'newSenderErr', 'veil', 'loading', 'toast'].map((id) => [id, $(id)]));
+const ui = Object.fromEntries(['app', 'stage', 'drones', 'intro', 'introName', 'introLine', 'starHit', 'giftHit', 'starHint', 'giftHint', 'giftPointer', 'giftRings', 'title', 'message', 'signature', 'signatureText', 'audioBtn', 'langBtn', 'langMenu', 'previewBack', 'panel', 'createPrompt', 'arrows', 'newSender', 'createBtn', 'newSenderErr', 'veil', 'loading', 'toast'].map((id) => [id, $(id)]));
 
 const config = await loadConfig();
 const tm = config.timingMs;
@@ -23,7 +23,7 @@ const copy = () => config.copy[locale];
 
 /* ---------- 時計と状態 ---------- */
 const clock = { now: 0, t0: -1, s0: -1, g0: -1, tapT: 0, waitAt: 0 };
-let state = 'LOAD', fired = new Set(), stage = null, manual = false, last = 0, usedKeyboard = false, geo = null;
+let state = 'LOAD', fired = new Set(), stage = null, manual = false, last = 0, usedKeyboard = false, geo = null, shots = [];
 const cues = [
   ['S', () => 0, () => audio.cue('starTap')],
   ['S', () => tm.starTap.crown, () => audio.cue('starCrown')],
@@ -103,7 +103,7 @@ function applyText() {
   document.documentElement.lang = locale; document.title = fill(c.pageTitle, v);
   set(ui.introLine, fill(c.introLine, v)); set(ui.starHint, c.starHint); set(ui.giftHint, c.giftHint); set(ui.giftPointer, c.giftPointer);
   ui.starHit.setAttribute('aria-label', c.starAction); ui.giftHit.setAttribute('aria-label', c.giftAction);
-  set(ui.message, card.message); set(ui.signOff, card.signOff); ui.signOff.hidden = !card.signOff; set(ui.signatureText, fill(c.signature, v));
+  set(ui.message, card.message); set(ui.title, card.title); set(ui.signatureText, fill(c.signature, v));
   set(ui.createPrompt, c.createPrompt); set(ui.arrows, c.arrows); set(ui.createBtn, c.createButton); set(ui.previewBack, c.back);
   ui.newSender.placeholder = c.senderPlaceholder; ui.newSender.setAttribute('aria-label', c.senderLabel);
   const many = Object.keys(config.copy).length > 1; ui.langBtn.disabled = !many;
@@ -124,7 +124,7 @@ document.body.append(probe);
 
 function layout() {
   const W = ui.app.clientWidth, H = ui.app.clientHeight, cs = getComputedStyle(probe), safeT = parseFloat(cs.paddingTop) || 0, safeX = Math.max(parseFloat(cs.paddingLeft) || 0, parseFloat(cs.paddingRight) || 0);
-  const { bodyFont: bf, ledFont: lf, ledTitle, ledName } = config.style, LW = 500, v = { sender: card.sender }, c = copy(), px = (n) => n + 'px';
+  const { ledFont: lf, ledTitle, ledMessage, ledName } = config.style, LW = 500, v = { sender: card.sender }, c = copy(), px = (n) => n + 'px';
   const wide = W - 2 * (safeX + 18), clear = W - 2 * (safeX + 62);            // clear: 右上のボタンを避けた幅
 
   // 到着画面
@@ -136,30 +136,22 @@ function layout() {
   const line = clamp(0.034 * H, 16, 32); ui.introLine.style.fontSize = px(line);
   ui.introLine.style.top = px(Math.max(0.2 * H, top + name.height / 2 + H * 0.012 + ui.introLine.offsetHeight / 2));
 
-  // 完成画面。上から本文、結び、ドローンの文字（見出しと名前が同じ場所で入れ替わる）。残りに木を収める。
-  const narrow = W < H, big = Math.min(wide, W * 0.88);
-  const title = layoutText(card.title, { family: lf, weight: LW, size: clamp((narrow ? 0.115 : 0.128) * H, 34, 150), maxW: big, minScale: 0.7, leading: 1.2 });
-  const sig = layoutText(fill(c.signature, v), { family: lf, weight: LW, size: clamp((narrow ? 0.13 : 0.17) * H, 36, 180), maxW: big, leading: 1.12 });
-  const ledH = Math.max(title.height, sig.height), ledW = Math.max(title.width, sig.width);
-  const long = Math.max(...card.message.split('\n').map((l) => textWidth(l, `600 100px ${bf}`))) / 100;
-  let ms = Math.max(16, Math.min(clamp(0.034 * H, 16, 38), (wide - 34) / long)); ui.message.style.fontSize = px(ms);
-  if (ui.message.offsetHeight > H * 0.16 && ms <= 16) { ms = 14; ui.message.style.fontSize = '14px'; }
-  ui.message.style.maxWidth = 'none'; ui.signOff.style.fontSize = px(clamp(0.026 * H, 14, 28));
-  const y0 = Math.max(0.045 * H, safeT + (W < 600 && (audio.available || preview) ? 58 : 8)), gap = Math.max(2, 0.006 * H); let y = y0;
-  ui.greetScroll.style.top = px(y);
-  for (const el of [ui.message, ui.signOff]) { if (el.hidden) continue; const m = y > y0 ? gap : 0; el.style.marginTop = px(m); y += m + el.offsetHeight; }
-  const maxText = Math.max(72, H * (narrow ? 0.42 : 0.38) - ledH), over = y - y0 > maxText;
-  ui.greetScroll.classList.toggle('scroll', over); ui.greetScroll.style.height = over ? px(maxText) : ''; if (over) { y = y0 + maxText; ui.greetScroll.tabIndex = 0; } else { ui.greetScroll.removeAttribute('tabindex'); ui.greetScroll.scrollTop = 0; }
-  const sy = Math.max(y + 0.014 * H + ledH / 2, (y + 0.37 * H) / 2);
-  for (const [el, key, L, color] of [[ui.title, 'title', title, ledTitle], [ui.signature, 'name', sig, ledName]]) { el.textContent = L.lines.join('\n'); Object.assign(el.style, { fontSize: px(L.size), top: px(sy) }); led(el, key, L, sy, color); }
-  drones.arrange();
+  // 完成画面。ドローンが同じ場所で、見出し → メッセージ → 贈り主の名前 の順に描く。残りに木を収める。
+  const narrow = W < H, big = Math.min(wide, W * (narrow ? 0.9 : 0.72)), y0 = Math.max(0.045 * H, safeT + (W < 600 && (audio.available || preview) ? 58 : 10)), room = H * (narrow ? 0.34 : 0.31), hold = tm.droneShow.hold;
+  const title = layoutText(card.title, { family: lf, weight: LW, size: clamp((narrow ? 0.12 : 0.15) * H, 34, 170), maxW: big, minScale: 0.7, leading: 1.2 });
+  const sig = layoutText(fill(c.signature, v), { family: lf, weight: LW, size: clamp((narrow ? 0.14 : 0.2) * H, 36, 200), maxW: big, leading: 1.12 });
+  const pages = layoutMessage(card.message, { family: lf, weight: LW, maxW: big, maxH: room, max: clamp((narrow ? 0.085 : 0.12) * H, 30, 120), min: Math.min(clamp(W * 0.075, 23, 32), 0.07 * H) });
+  shots = [{ key: 'title', L: title, color: ledTitle, hold }, ...pages.map((L, i) => ({ key: 'message' + i, L, color: ledMessage, hold: Math.max(hold, 1500 + 110 * L.lines.join('').length) })), { key: 'name', L: sig, color: ledName, hold }];
+  const ledH = Math.max(...shots.map((f) => f.L.height)), ledW = Math.max(...shots.map((f) => f.L.width)), sy = Math.max(y0 + ledH / 2, (y0 + 0.36 * H) / 2);
+  for (const f of shots) f.plain = !drones.setText(f.key, f.L, lf, LW, W / 2, sy, f.color);
+  drones.arrange(shots); ui.signature.style.top = px(sy);
 
   const wasHidden = ui.panel.hidden; ui.panel.hidden = false; const panelH = showPanel() ? ui.panel.offsetHeight : 0; ui.panel.hidden = wasHidden;
-  const pct = (n) => (n / H) * 100, sigBottom = pct(sy + ledH / 2), textHalf = Math.max(ledW, Math.min(wide, long * ms)) / 2, sigLeft = 50 - (ledW / 2 / W) * 100;
+  const pct = (n) => (n / H) * 100, sigBottom = pct(sy + ledH / 2), textHalf = ledW / 2, sigLeft = 50 - (ledW / 2 / W) * 100;
   const rootY = panelH ? Math.min(85, 100 - pct(panelH) + 2) : 88, starY = Math.min(Math.max(41, sigBottom + 5.5), rootY - 16);
   geo = { W, H, panelH };
-  const moonR = narrow ? 0 : 4.7 * (H / W) + 1.5;
-  stage.resize(W, H, devicePixelRatio || 1, { starY, rootY, sigBottom, sigLeft, moonX: narrow ? 17 : clamp(Math.min(33, 50 - (textHalf / W) * 100 - moonR), 9, 33), moonY: narrow ? sigBottom + 7 : 19 });
+  const moonR = narrow ? 0 : 5.6 * (H / W) + 3.2;
+  stage.resize(W, H, devicePixelRatio || 1, { starY, rootY, sigBottom, sigLeft, moonX: narrow ? 17 : clamp(Math.min(33, 50 - (textHalf / W) * 100 - moonR), 5.5, 33), moonY: narrow ? sigBottom + 7 : 19 });
 }
 let pending = 0;
 const relayout = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(() => { if (stage && geo && (ui.app.clientWidth !== geo.W || ui.app.clientHeight !== geo.H)) { layout(); paint(); } }); };
@@ -188,7 +180,11 @@ function paint() {
     const f = clamp(0.045 * H, 26, 44), bob = reduced ? 0 : 5 * Math.sin(v.now * 0.005); ui.giftPointer.style.fontSize = f + 'px'; move(ui.giftPointer, b.x + b.w * 0.27, bottom - f * 1.1 + bob);
     ui.giftRings.style.setProperty('--r', clamp(b.w * 0.8, 90, 150) + 'px'); move(ui.giftRings, b.x + b.w * 0.27 + f * 0.5, bottom - f * 1.1);
   }
-  const g = tm.giftTap; const share = G < 0 ? 0 : drones.titleShare(G, tm); ui.title.style.opacity = share; ui.signature.style.opacity = G < 0 ? 0 : (1 - share) * smooth(G, g.signature - 420, g.signature - 20);
+  const g = tm.giftTap; 
+  // ドローンで描けない環境では、その場面の文字をふつうに出す
+  const now = G < 0 ? null : drones.showing(G, tm), f = now && shots[now.i]; ui.signature.classList.toggle('plain', !!f?.plain);
+  if (f?.plain) { ui.signature.textContent = f.L.lines.join('\n'); ui.signature.style.fontSize = f.L.size + 'px'; }
+  ui.signature.style.opacity = f?.plain ? now.a * smooth(G, g.signature - 420, g.signature - 20) : 0;
   if (!ui.panel.hidden) { const k = reduced ? 1 : smooth(G, g.panel, g.panelReady); ui.panel.style.transform = k >= 1 ? 'none' : `translateY(${(1 - k) * (panelH + 4)}px)`; ui.panel.style.opacity = reduced ? smooth(G, g.panel, g.panelReady) : 1; }
 }
 function step(dt) {
@@ -280,4 +276,4 @@ const wire = () => { stage.onBurst = () => audio.effect('firework'); };
 }
 
 // 確認用。?debug を付けたときだけ、時計を手動で進められる。
-if (query.has('debug')) window.__xmas = { get state() { return state; }, get view() { return view(); }, get stage() { return stage; }, drones, audio, clock, config, get card() { return card; }, get received() { return received; }, hold: (on = true) => { manual = on; }, step: (ms, slice = 50) => { for (let t = ms; t > 0; t -= slice) step(Math.min(slice, t)); return state; } };
+if (query.has('debug')) window.__xmas = { get state() { return state; }, get view() { return view(); }, get stage() { return stage; }, get shots() { return shots; }, get showing() { return drones.showing(view().G, tm); }, drones, audio, clock, config, get card() { return card; }, get received() { return received; }, hold: (on = true) => { manual = on; }, step: (ms, slice = 50) => { for (let t = ms; t > 0; t -= slice) step(Math.min(slice, t)); return state; } };

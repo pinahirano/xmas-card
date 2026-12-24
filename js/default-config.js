@@ -6,7 +6,6 @@ export default {
     "sender": "Pina",
     "title": "Merry Christmas",
     "message": "いつも光と幸せに包まれますように！",
-    "signOff": "心をこめて、",
     "musicId": "silent"
   },
   "copy": {
@@ -37,7 +36,6 @@ export default {
       "editorHeading": "あなたのカード",
       "titleLabel": "見出し",
       "messageLabel": "メッセージ",
-      "signOffLabel": "結びの言葉",
       "musicLabel": "音楽",
       "preview": "プレビュー",
       "back": "戻る",
@@ -110,6 +108,7 @@ export default {
     "bodyFont": "'Hiragino Sans', 'Yu Gothic', sans-serif",
     "ledFont": "'Hiragino Maru Gothic ProN', 'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif",
     "ledTitle": "#FFC24A",
+    "ledMessage": "#F6F3FF",
     "ledName": "#8FE3FF",
     "gold": "#FFD369",
     "text": "#FFFFFF",
@@ -128,10 +127,6 @@ export default {
     "message": {
       "maxChars": 96,
       "maxLines": 3
-    },
-    "signOff": {
-      "maxChars": 24,
-      "maxLines": 1
     }
   },
   "sharing": {

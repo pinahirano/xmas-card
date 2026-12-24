@@ -3,7 +3,7 @@ import { TEXT_KEYS, checkText, fill, graphemes, normalizeText } from './config.j
 import { cardUrl } from './share.js';
 
 const $ = (id) => document.getElementById(id);
-const IDS = { sender: 'edSender', title: 'edTitle', message: 'edMessage', signOff: 'edSignOff' };
+const IDS = { sender: 'edSender', title: 'edTitle', message: 'edMessage' };
 
 /** 日本語入力の変換確定の Enter では送信しない */
 export function guardIme(input) {

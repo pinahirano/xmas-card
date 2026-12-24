@@ -117,29 +117,33 @@ export class Drones {
     } catch (e) { console.warn('ドローンの隊列を作れないため、通常の文字で表示します。', e.message); delete this.sets[key]; return false; }
   }
 
-  /** 見出しと名前を同じ機体で描き分ける。機数の少ない文字のとき、余った機体は消灯して待つ。 */
-  arrange() {
-    const A = this.sets.title, B = this.sets.name, a = A?.dots || [], b = B?.dots || [], n = Math.max(a.length, b.length), { w, h } = this, r = rng(n + 5);
+  /**
+   * 見せる順に並べた場面を、同じ機体で描き分ける。frames: [{ key, hold }]
+   * 機数の少ない場面では、余った機体は消灯して待つ。
+   */
+  arrange(frames) {
+    this.frames = frames; const sets = frames.map((f) => this.sets[f.key]), n = Math.max(0, ...sets.map((s) => s?.dots.length || 0)), { w, h } = this, r = rng(n + 5);
     this.fleet = []; if (!n) return;
-    const spread = (dots, gap) => {
-      const m = dots.length, out = new Array(n).fill(null); if (!m) return out;
-      dots.forEach((d, i) => { out[Math.floor(((i + 0.5) * n) / m)] = { x: d.x, y: d.y, col: d.col, gap, lit: 1 }; });
-      return out.map((q, i) => { if (q) return q; const d = dots[Math.min(m - 1, Math.floor((i * m) / n))]; return { x: d.x + (r() - 0.5) * w * 0.12, y: d.y - r() * h * 0.1, col: d.col, gap, lit: 0 }; });
+    const spread = (set) => {
+      const dots = set?.dots || [], m = dots.length, out = new Array(n).fill(null); if (!m) return null;
+      dots.forEach((d, i) => { out[Math.floor(((i + 0.5) * n) / m)] = { x: d.x, y: d.y, col: d.col, gap: set.gap, lit: 1 }; });
+      return out.map((q, i) => { if (q) return q; const d = dots[Math.min(m - 1, Math.floor((i * m) / n))]; return { x: d.x + (r() - 0.5) * w * 0.12, y: d.y - r() * h * 0.1, col: d.col, gap: set.gap, lit: 0 }; });
     };
-    const P = spread(a, A?.gap), Q = spread(b, B?.gap), bw = Math.min(w * 0.86, h * 1.25), bh = h * 0.27, rows = Math.max(4, Math.round(Math.sqrt((n * bh) / bw))), cols = Math.ceil(n / rows);
+    const P = sets.map(spread), any = P.find(Boolean), bw = Math.min(w * 0.86, h * 1.25), bh = h * 0.27, rows = Math.max(4, Math.round(Math.sqrt((n * bh) / bw))), cols = Math.ceil(n / rows);
     for (let i = 0; i < n; i++) {
-      const c = Math.floor(i / rows), row = i % rows, p = P[i] || { ...Q[i], lit: 0 }, q = Q[i] || { ...P[i], lit: 0 };
-      this.fleet.push({ p, q, x: p.x, y: p.y, a: r(), b: r(), c: r(), d: r(), gx: w / 2 + ((c + 0.5) / cols - 0.5) * bw, gy: h * 0.09 + ((row + 0.5) / rows) * bh + Math.sin((c / cols) * Math.PI * 2) * h * 0.018 });
+      const c = Math.floor(i / rows), row = i % rows;
+      this.fleet.push({ at: P.map((p) => (p ? p[i] : { ...any[i], lit: 0 })), a: r(), b: r(), c: r(), d: r(), gx: w / 2 + ((c + 0.5) / cols - 0.5) * bw, gy: h * 0.09 + ((row + 0.5) / rows) * bh + Math.sin((c / cols) * Math.PI * 2) * h * 0.018 });
     }
   }
 
-  /** 見出し(0)と名前(1)のどちらへ、どこまで移ったか。from → to を t(0〜1) で進む。 */
+  /** いまの場面 from から次の to へ、t(0〜1) まで進んだか */
   phase(G, tm) {
-    const { hold, morph } = tm.droneShow, c = Math.max(0, G - tm.giftTap.signature) % (2 * (hold + morph)), half = c >= hold + morph ? 1 : 0, u = c - half * (hold + morph);
-    return { from: half, t: clamp((u - hold) / morph) };
+    const { morph } = tm.droneShow, F = this.frames, total = F.reduce((s, f) => s + f.hold + morph, 0);
+    let c = Math.max(0, G - tm.giftTap.signature) % total, i = 0; while (i < F.length - 1 && c >= F[i].hold + morph) { c -= F[i].hold + morph; i++; }
+    return { from: i, to: (i + 1) % F.length, t: clamp((c - F[i].hold) / morph) };
   }
-  /** 見出しの見えている割合 */
-  titleShare(G, tm) { const { from, t } = this.phase(G, tm), k = smooth(t, 0.35, 0.65); return from ? k : 1 - k; }
+  /** 見えている場面の番号と濃さ */
+  showing(G, tm) { const { from, to, t } = this.phase(G, tm); return t < 0.5 ? { i: from, a: 1 - smooth(t, 0.25, 0.5) } : { i: to, a: smooth(t, 0.5, 0.75) }; }
 
   led(d, x, y, size, alpha, now, formed) {
     const g = this.g, s = size, wave = formed * Math.pow(Math.max(0, Math.sin(d.x * 0.009 + d.y * 0.004 - now * 0.0016)), 10);
@@ -167,9 +171,9 @@ export class Drones {
     }
 
     if (show && this.fleet) {
-      const { from, t } = this.phase(G, tm), at = gt.signature;
+      const { from, to, t } = this.phase(G, tm), at = gt.signature;
       for (const d of this.fleet) {
-        const A = from ? d.q : d.p, B = from ? d.p : d.q;
+        const A = d.at[from], B = d.at[to];
         if (reduced) {
           // 動きを抑える設定では、飛ばずにその場で入れ替わる
           const k = smooth(G, at - 420, at), out = 1 - smooth(t, 0, 0.5), into = smooth(t, 0.5, 1);
@@ -187,6 +191,7 @@ export class Drones {
         const x = lerp(px, tx, e) + jx, y = lerp(py, ty, e) + Math.sin(e * Math.PI) * h * 0.03 * (d.c - 0.5) + jy;
         const lit = lerp(1, lerp(A.lit, B.lit, m), e), al = smooth(age, 0, 220) * lerp(0.8, 1, e) * lit, s = lerp(Math.max(size * 0.85, 8), size, e), formed = e * (1 - arc);
         if (al < 0.01) continue;
+        if (A.col === B.col) { this.led({ a: d.a, x: lerp(A.x, B.x, m), y: lerp(A.y, B.y, m), col: A.col }, x, y, s, al, now, formed); continue; }
         if (m < 1) this.led({ a: d.a, x: A.x, y: A.y, col: A.col }, x, y, s, al * (1 - m), now, formed);
         if (m > 0) this.led({ a: d.a, x: B.x, y: B.y, col: B.col }, x, y, s, al * m, now, formed);
       }

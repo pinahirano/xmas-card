@@ -32,6 +32,54 @@ export function layoutText(text, { family, weight = 700, size, maxW, minScale = 
   return { lines, size: s, font: font(s), width, lineHeight: s * leading, height: s * leading * lines.length };
 }
 
+const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('ja', { granularity: 'word' }) : null;
+const NO_HEAD = /^[\sーぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮ、。，．！？!?,.:;)\]」』）】〉》…・’”'"]/u, OPEN = /[「『（(【〈《]$/;
+/**
+ * 文を、行を分けてよい単位にする。level 0: 助詞や送り仮名を前の語へつなぐ / 1: 語ごと / 2: 1文字ごと。
+ * どの場合も、句読点や小さい仮名は行頭に置かない。
+ */
+function chunks(text, level) {
+  const words = level === 2 ? graphemes(text) : segmenter ? [...segmenter.segment(text)].map((s) => s.segment) : text.split(/(?<=\s)/), out = [];
+  for (const w of words) {
+    const prev = out[out.length - 1], latin = level < 2 && /^[\w'’-]+$/.test(w) && /[\w'’-]$/.test(prev || '');
+    if (prev !== undefined && (NO_HEAD.test(w) || OPEN.test(prev) || latin || (level === 0 && /^[\u3041-\u309f]/.test(w)) || (level === 1 && /^[\u3041-\u309f]{1,2}$/.test(w)))) out[out.length - 1] += w; else out.push(w);
+  }
+  return out;
+}
+/** units を k 個に分け、いちばん長い組が最短になる分け方を返す */
+function balance(units, k, size) {
+  const n = units.length; if (k >= n) return units.slice();
+  const best = Array.from({ length: k + 1 }, () => new Array(n + 1).fill(Infinity)), cut = best.map((r) => r.slice()); best[0][0] = 0;
+  for (let j = 1; j <= k; j++) for (let e = j; e <= n; e++) for (let b = j - 1; b < e; b++) { const v = Math.max(best[j - 1][b], size(units.slice(b, e).join('').trim())); if (v < best[j][e] - 0.01) { best[j][e] = v; cut[j][e] = b; } }
+  const out = []; for (let j = k, e = n; j > 0; j--) { const b = cut[j][e]; out.unshift(units.slice(b, e).join('')); e = b; }
+  return out;
+}
+/** 本文を枠いっぱいに大きく割り付ける。文字が小さくなりすぎる長文は、順に見せる複数の場面に分ける。 */
+export function layoutMessage(text, { family, weight = 500, maxW, maxH, max, min, leading = 1.28 }) {
+  const memo = new Map(), em = (t) => { let v = memo.get(t); if (v === undefined) memo.set(t, v = textWidth(t, `${weight} 100px ${family}`) / 100); return v; };
+  const page = (body, level) => {
+    let best = null; const units = body.split('\n').map((t) => t.trim()).filter(Boolean).map((t) => chunks(t, level));
+    for (let n = 1; n <= 6; n++) {
+      const lines = units.flatMap((u) => balance(u, n, em).map((t) => t.trim()).filter(Boolean)), width = Math.max(...lines.map(em));
+      const size = Math.min(max, maxW / width, maxH / (lines.length * leading));
+      // 行を増やすのは、文字がはっきり大きくなるときだけ
+      if (!best || size > best.size * 1.12) best = { lines, size, width: width * size };
+    }
+    const { lines, size, width } = best, lineHeight = size * leading;
+    return { lines, size, width, lineHeight, height: lineHeight * lines.length, font: `${weight} ${size}px ${family}` };
+  };
+  // 十分な大きさになるまで、自然な区切りから順に試す
+  const least = (q) => Math.min(...q.map((x) => x.size)), sentences = text.split(/(?<=[。．！？!?\n])/).filter((t) => t.trim());
+  let pages = null;
+  for (const level of [0, 1, 2]) for (let k = 1; k <= 4; k++) for (const units of k === 1 ? [[text]] : [sentences, chunks(text, level)]) {
+    if (units.length < k) continue;
+    const next = balance(units, k, (t) => em(t.replace(/\n/g, ''))).filter((t) => t.trim()).map((t) => page(t, level));
+    if (!pages || least(next) > least(pages) * 1.05) pages = next;
+    if (least(pages) >= min) return pages;
+  }
+  return pages;
+}
+
 /** 箱の名札。戻り値の w, h は箱の寸法と同じ単位。長い名前では面を広げる。 */
 export function drawTag(label, name, style, maxW) {
   const S = 640, H0 = 0.52, inner = (w) => (w - 0.16) * S;

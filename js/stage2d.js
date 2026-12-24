@@ -5,11 +5,12 @@ import { drawTag } from './lettering.js';
 export class Stage2D {
   constructor(canvas, config, { reduced }) {
     this.c = canvas; this.g = canvas.getContext('2d'); this.tm = config.timingMs; this.reduced = reduced; this.onBurst = () => {};
+    this.moon = new Image(); this.moon.src = new URL('../assets/moon.jpg', import.meta.url).href;
     const r = rng(3); this.flakes = Array.from({ length: 170 }, () => [r(), r(), r()]); this.stars = Array.from({ length: 130 }, () => [r(), r() * 0.6, r()]);
     this.bulbs = Array.from({ length: 150 }, (_, i) => { const p = 1 - Math.pow(1 - (i + 0.5) / 150, 0.62), a = 2 * Math.PI * (TREE.turns * p + (i % 3) / 3); return { p, a, c: ['#ffcf70', '#ff6a55', '#ffe2a0', '#7fc4ff', '#ffcf70', '#8dffa8'][i % 6] }; });
     this.mouth = { x: 0, y: 0 }; this.star = { x: 0, y: 0, r: 0 }; this.gift = { x: 0, y: 0, w: 0, h: 0 }; this.fw = [];
   }
-  async prepare() {}
+  async prepare() { try { await this.moon.decode(); } catch { /* 読めないときは月の光だけにする */ } }
   lower() { return false; }
   raise() { return false; }
   resize(w, h, dpr, final) { Object.assign(this, { w, h, final }); this.dpr = Math.min(dpr, 2); this.c.width = w * this.dpr; this.c.height = h * this.dpr; this.asp = w / h; this.shots = solveShots(this.asp, final); }
@@ -25,7 +26,7 @@ export class Stage2D {
     const hz = clamp(P(0, 3, -90)[1], h * 0.2, h * 1.2), sky = g.createLinearGradient(0, 0, 0, hz); sky.addColorStop(0, '#040a1f'); sky.addColorStop(1, '#17458a'); g.fillStyle = sky; g.fillRect(0, 0, w, h);
     g.fillStyle = '#dbe9ff'; for (const [x, y, s] of this.stars) { g.globalAlpha = 0.3 + s * 0.6; g.fillRect(x * w, y * hz, 1 + s, 1 + s); } g.globalAlpha = 1;
     for (let i = 0; i < 3; i++) { const y = hz * (0.42 + i * 0.12) + Math.sin(now * 0.0002 + i) * 12, q = g.createLinearGradient(0, y - h * 0.22, 0, y); q.addColorStop(0, '#0000'); q.addColorStop(1, `rgba(60,225,70,${G > gt.frameSet ? 0.08 : 0.17})`); g.fillStyle = q; g.fillRect(0, y - h * 0.22, w, h * 0.22); }
-    const m = [(this.final.moonX / 100) * w, (this.final.moonY / 100) * h]; const ma = S < 0 ? 0.25 : 1; glow(...m, h * 0.2, '#6f9fe8', 0.5 * ma); g.globalAlpha = ma; g.beginPath(); g.arc(...m, h * 0.045, 0, 7); g.fillStyle = '#eef4ff'; g.fill(); g.globalAlpha = 1;
+    const m = [(this.final.moonX / 100) * w, (this.final.moonY / 100) * h]; const ma = S < 0 ? 0.25 : 1; glow(...m, h * 0.2, '#6f9fe8', 0.5 * ma); g.globalAlpha = ma; if (this.moon.naturalWidth) { const mr = h * 0.054; g.save(); g.beginPath(); g.arc(...m, mr, 0, 7); g.clip(); g.drawImage(this.moon, m[0] - mr, m[1] - mr, mr * 2, mr * 2); g.restore(); } g.globalAlpha = 1;
     const mt = this.reduced ? null : meteor(now);
     if (mt) {
       const at = (k) => [(lerp(mt.x0, mt.x1, k) * w) / 100, (lerp(mt.y0, mt.y1, k) * h) / 100], A = at(Math.max(0, mt.k - 0.55)), B = at(mt.k), q = g.createLinearGradient(...A, ...B), k = smooth(mt.k, 0, 0.12) * (1 - smooth(mt.k, 0.68, 1));

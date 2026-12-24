@@ -32,6 +32,8 @@ export function readCard(hash, config) {
     const d = JSON.parse(json);
     if (!d || typeof d !== 'object' || !sameKeys(d, ['version', 'locale', 'card']) || d.version !== 1) throw 0;
     if (typeof d.locale !== 'string' || !Object.hasOwn(config.copy, d.locale)) throw 0;
+    // 以前のカードに入っている「結びの言葉」は使わずに読み飛ばす
+    if (d.card && typeof d.card === 'object' && typeof d.card.signOff === 'string') delete d.card.signOff;
     if (!d.card || typeof d.card !== 'object' || !sameKeys(d.card, CARD_KEYS)) throw 0;
     const card = {};
     for (const k of CARD_KEYS) if (typeof d.card[k] !== 'string') throw 0;

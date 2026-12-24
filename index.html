@@ -7,19 +7,19 @@
 <meta name="referrer" content="no-referrer">
 <title></title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M50 6 80 44H66l22 30H58v18H42V74H12l22-30H20z' fill='%2329a366'/></svg>">
-<link rel="stylesheet" href="./css/style.css?v=20261225c">
+<link rel="stylesheet" href="./css/style.css?v=20261225d">
 <script type="importmap">
 { "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/",
-  "./js/audio.js": "./js/audio.js?v=20261225c",
-  "./js/config.js": "./js/config.js?v=20261225c",
-  "./js/default-config.js": "./js/default-config.js?v=20261225c",
-  "./js/drones.js": "./js/drones.js?v=20261225c",
-  "./js/editor.js": "./js/editor.js?v=20261225c",
-  "./js/lettering.js": "./js/lettering.js?v=20261225c",
-  "./js/share.js": "./js/share.js?v=20261225c",
-  "./js/shots.js": "./js/shots.js?v=20261225c",
-  "./js/stage2d.js": "./js/stage2d.js?v=20261225c",
-  "./js/stage3d.js": "./js/stage3d.js?v=20261225c" } }
+  "./js/audio.js": "./js/audio.js?v=20261225d",
+  "./js/config.js": "./js/config.js?v=20261225d",
+  "./js/default-config.js": "./js/default-config.js?v=20261225d",
+  "./js/drones.js": "./js/drones.js?v=20261225d",
+  "./js/editor.js": "./js/editor.js?v=20261225d",
+  "./js/lettering.js": "./js/lettering.js?v=20261225d",
+  "./js/share.js": "./js/share.js?v=20261225d",
+  "./js/shots.js": "./js/shots.js?v=20261225d",
+  "./js/stage2d.js": "./js/stage2d.js?v=20261225d",
+  "./js/stage3d.js": "./js/stage3d.js?v=20261225d" } }
 </script>
 </head>
 <body data-state="LOAD">
@@ -42,11 +42,8 @@
   <div id="giftHint" class="hint" aria-hidden="true" hidden></div>
 
   <div id="greeting" class="layer">
-    <h1 id="title"></h1>
-    <div id="greetScroll">
-      <p id="message"></p>
-      <p id="signOff"></p>
-    </div>
+    <h1 id="title" class="sr"></h1>
+    <p id="message" class="sr"></p>
   </div>
   <div id="signature" aria-hidden="true"></div>
   <p id="signatureText" class="sr" hidden></p>
@@ -81,7 +78,6 @@
     <div class="field"><label for="edSender"></label><span class="count"></span><input id="edSender" type="text"><p class="err" role="alert"></p></div>
     <div class="field"><label for="edTitle"></label><span class="count"></span><textarea id="edTitle" rows="2"></textarea><p class="err" role="alert"></p></div>
     <div class="field"><label for="edMessage"></label><span class="count"></span><textarea id="edMessage" rows="3"></textarea><p class="err" role="alert"></p></div>
-    <div class="field"><label for="edSignOff"></label><span class="count"></span><input id="edSignOff" type="text"><p class="err" role="alert"></p></div>
     <div class="field" id="musicField"><label for="edMusic"></label><select id="edMusic"></select></div>
     <button id="edPreview" class="primary" type="submit"></button>
     <p id="edNotice"></p>
@@ -98,6 +94,6 @@
 <div id="veil" aria-hidden="true"></div>
 <div id="loading" role="status"><span aria-hidden="true"></span><b class="sr"></b></div>
 <div id="toast" role="status"></div>
-<script type="module" src="./js/main.js?v=20261225c"></script>
+<script type="module" src="./js/main.js?v=20261225d"></script>
 </body>
 </html>

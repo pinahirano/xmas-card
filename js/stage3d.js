@@ -22,6 +22,7 @@ float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){return noise(p)*.55+noise(p*2.1+7.)*.3+noise(p*4.3+3.)*.15;}
 `;
+const MOON = new URL('../assets/moon.jpg', import.meta.url).href;
 const additive = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
 
 function groundY(x, z) {
@@ -149,12 +150,15 @@ export class Stage3D {
     }));
     this.meteor.frustumCulled = false; this.meteor.renderOrder = -8.7; this.meteor.visible = false; this.meteorId = -1; scene.add(this.meteor);
 
+    // 月: 写真から切り出した円盤（assets/moon.jpg）
+    const moonTex = { value: new THREE.Texture() };
     this.moon = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, fog: false, uniforms: { uDim: { value: 1 } },
+      transparent: true, depthWrite: false, fog: false, uniforms: { uDim: { value: 1 }, uMap: moonTex },
       vertexShader: 'varying vec2 v;void main(){v=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec2 v;uniform float uDim;${NOISE}void main(){float r=length(v);float m=fbm(v*2.2+4.);float s=smoothstep(.42,.68,m)*.3+smoothstep(.55,.75,fbm(v*5.+9.))*.1;
-        vec3 c=vec3(1.05,1.1,1.16)*(1.-s)*(1.-.22*r*r*r);gl_FragColor=vec4(c*1.05,smoothstep(1.,.97,r)*uDim);${OUT}}`,
+      fragmentShader: `varying vec2 v;uniform float uDim;uniform sampler2D uMap;void main(){vec3 c=texture2D(uMap,v*.5+.5).rgb;gl_FragColor=vec4(c*vec3(1.02,1.05,1.1),smoothstep(1.,.965,length(v))*uDim);${OUT}}`,
     }));
+    this.moon.visible = false;
+    this.moonReady = new THREE.TextureLoader().loadAsync(MOON).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; moonTex.value = t; this.moon.visible = true; }, () => { /* 読めないときは月の光だけにする */ });
     this.moon.renderOrder = -8; scene.add(this.moon);
     this.moonGlow = this.sprite(this.glow, 0x7fb0ff, 0.62); this.moonGlow.renderOrder = -8.5;
 
@@ -529,7 +533,7 @@ export class Stage3D {
     const F = this.shots.F;
     const moonAt = unproject(F, aspect, final.moonX, final.moonY, 430);
     this.moon.position.set(...moonAt); this.moon.lookAt(...basis(F).pos);
-    const r = 430 * Math.tan((FOV * Math.PI) / 360) * 2 * 0.047 * clamp(aspect / 0.9, 0.72, 1);
+    const r = 430 * Math.tan((FOV * Math.PI) / 360) * 2 * 0.056 * clamp(aspect / 0.9, 0.72, 1);
     this.moon.scale.setScalar(r); this.moonGlow.position.set(...moonAt); this.moonGlow.scale.setScalar(r * 9);
     this.moonLight.position.set(...moonAt).normalize().multiplyScalar(38); this.moonLight.position.y = clamp(this.moonLight.position.y, 17, 26); this.moonLight.target.position.set(0, 3, 1);
     this.renderer.shadowMap.needsUpdate = true;
@@ -566,7 +570,7 @@ export class Stage3D {
     this.tag.scale.set(t.w, t.h, 1);
   }
 
-  async prepare() { try { await this.renderer.compileAsync(this.scene, this.camera); } catch { /* 初回描画時に用意される */ } }
+  async prepare() { await Promise.race([this.moonReady, new Promise((r) => setTimeout(r, 2500))]); try { await this.renderer.compileAsync(this.scene, this.camera); } catch { /* 初回描画時に用意される */ } }
 
   /** カードを最初から開く */
   reset() {
