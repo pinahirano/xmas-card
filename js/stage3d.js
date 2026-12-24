@@ -115,7 +115,7 @@ export class Stage3D {
 
     // オーロラ: 細い縦の光を幕状に束ねた3枚の帯
     this.auroraDim = { value: 1 };
-    this.auroras = [[190, 27, 46, 0.3, 1.0, [0.03, 0.8, 0.42]], [215, 42, 52, 2.1, 0.62, [0.03, 0.62, 0.52]], [240, 25, 38, 4.4, 0.5, [0.06, 0.75, 0.3]]].map(([R, y, h, seed, k, col], n) => {
+    this.auroras = [[190, 27, 46, 0.3, 1.0, [0.1, 0.85, 0.1]], [215, 42, 52, 2.1, 0.62, [0.05, 0.7, 0.14]], [240, 25, 38, 4.4, 0.5, [0.16, 0.78, 0.06]]].map(([R, y, h, seed, k, col], n) => {
       const g = new THREE.PlaneGeometry(1, 1, 220, 1);
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
         ...additive, side: THREE.DoubleSide, fog: false,
@@ -131,7 +131,7 @@ export class Stage3D {
           float mass=smoothstep(.28,.75,noise(vec2(a*2.6+uS*5.-t*1.6,t*.7+uS)));
           float up=smoothstep(0.,.07,v.y)*pow(clamp(1.-v.y,0.,1.),1.9);
           float edge=smoothstep(0.,.03,v.y)*exp(-v.y*13.)*.75;
-          vec3 c=mix(uC,vec3(.03,.24,.42),smoothstep(.25,1.,v.y));
+          vec3 c=mix(uC,vec3(.03,.4,.1),smoothstep(.25,1.,v.y));
           float k=(up+edge)*ray*mass*uK*uDim*smoothstep(0.,.08,v.x)*smoothstep(1.,.92,v.x);
           gl_FragColor=vec4(c*k*.5,1.);${OUT}}`,
       }));
