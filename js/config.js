@@ -68,7 +68,8 @@ export function validateConfig(c) {
       }
     }
   }
-  for (const k of ['displayFont', 'bodyFont', 'gold', 'text', 'panel', 'button']) need(typeof c.style[k] === 'string', `style.${k} がありません`);
+  for (const k of ['displayFont', 'ledFont', 'ledTitle', 'ledName', 'bodyFont', 'gold', 'text', 'panel', 'button']) need(typeof c.style[k] === 'string', `style.${k} がありません`);
+  for (const k of ['ledTitle', 'ledName']) need(/^#[0-9a-f]{6}$/i.test(c.style[k]), `style.${k} は #RRGGBB の形で指定してください`);
   for (const k of TEXT_KEYS) {
     const l = c.limits[k];
     need(isObj(l) && Number.isInteger(l.maxChars) && l.maxChars > 0 && Number.isInteger(l.maxLines) && l.maxLines > 0, `limits.${k} が不正です`);

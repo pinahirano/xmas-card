@@ -7,14 +7,13 @@ export class Stage2D {
     this.c = canvas; this.g = canvas.getContext('2d'); this.tm = config.timingMs; this.reduced = reduced; this.onBurst = () => {};
     const r = rng(3); this.flakes = Array.from({ length: 170 }, () => [r(), r(), r()]); this.stars = Array.from({ length: 130 }, () => [r(), r() * 0.6, r()]);
     this.bulbs = Array.from({ length: 150 }, (_, i) => { const p = 1 - Math.pow(1 - (i + 0.5) / 150, 0.62), a = 2 * Math.PI * (TREE.turns * p + (i % 3) / 3); return { p, a, c: ['#ffcf70', '#ff6a55', '#ffe2a0', '#7fc4ff', '#ffcf70', '#8dffa8'][i % 6] }; });
-    this.star = { x: 0, y: 0, r: 0 }; this.gift = { x: 0, y: 0, w: 0, h: 0 }; this.fw = [];
+    this.mouth = { x: 0, y: 0 }; this.star = { x: 0, y: 0, r: 0 }; this.gift = { x: 0, y: 0, w: 0, h: 0 }; this.fw = [];
   }
   async prepare() {}
   lower() { return false; }
   raise() { return false; }
   resize(w, h, dpr, final) { Object.assign(this, { w, h, final }); this.dpr = Math.min(dpr, 2); this.c.width = w * this.dpr; this.c.height = h * this.dpr; this.asp = w / h; this.shots = solveShots(this.asp, final); }
   setTag(l, n, s) { this.tagArt = drawTag(l, n, s, BOX.w * 0.9); }
-  setSignature(points, size) { this.pts = points; this.psize = size; const r = rng(8); this.seed = Array.from({ length: points.length / 2 }, () => [r(), r(), r()]); }
   reset() { this.from = null; this.fw = []; this.nextFw = null; }
   starTapped(v) { this.from = starIdle(v.now); }
   render(v) {
@@ -34,7 +33,7 @@ export class Stage2D {
 
     const pos = S < 0 ? starIdle(now) : this.reduced ? (S < st.lift ? this.from : [0, STAR_TOP, 0]) : starPath(S, this.from, tm), sp = P(...pos), unit = Math.abs(P(0, 1, 0)[1] - P(0, 0, 0)[1]);
     const behind = S > st.lift && S < st.arrive - 100 && pos[2] < 0;
-    const drawStar = () => { const green = S >= (this.reduced ? st.lift : st.crown - 100); const cr = S < 0 ? 0 : Math.exp(-Math.pow((S - st.crown) / 350, 2)), R = unit * lerp(0.5, 0.75, smooth(S, st.lift, st.arrive)); glow(...sp, R * (3 + cr * 5), green ? '#2dff4e' : '#ffb347', 0.9); g.beginPath(); for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5, q = i % 2 ? R * 0.42 : R; g.lineTo(sp[0] + Math.sin(a) * q, sp[1] - Math.cos(a) * q); } g.closePath(); g.fillStyle = green ? '#9dffa0' : '#ffe39a'; g.fill(); g.lineWidth = 2; g.strokeStyle = green ? '#1f9a3a' : '#c98a24'; g.stroke(); this.star = { x: sp[0], y: sp[1], r: R }; };
+    const drawStar = () => { const cr = S < 0 ? 0 : Math.exp(-Math.pow((S - st.crown) / 350, 2)), R = unit * lerp(0.5, 0.75, smooth(S, st.lift, st.arrive)); glow(...sp, R * (3 + cr * 5), '#2dff4e', 0.9); g.beginPath(); for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5, q = i % 2 ? R * 0.42 : R; g.lineTo(sp[0] + Math.sin(a) * q, sp[1] - Math.cos(a) * q); } g.closePath(); g.fillStyle = '#6cf57a'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#1f9a3a'; g.stroke(); this.star = { x: sp[0], y: sp[1], r: R }; };
     this.fireworks(v, glow);
     if (behind) drawStar();
     poly([P(-0.35, 0, 0), P(-0.35, 1.6, 0), P(0.35, 1.6, 0), P(0.35, 0, 0)], '#3d2413');
@@ -53,8 +52,8 @@ export class Stage2D {
     const fly = G < 0 ? 0 : clamp(G / 1200); if (fly < 1) { const o = B(0, 0.8), dx = -fly * w * 0.3, dy = -fly * h * 0.4 - leak * unit * 0.08; g.save(); g.globalAlpha = 1 - fly; g.translate(o[0] + dx, o[1] + dy); g.rotate(-fly * 5); const W = B(0.8, 0.8)[0] - B(-0.8, 0.8)[0], q = unit * 0.27; g.fillStyle = '#0e7a40'; g.fillRect(-W / 2, -q, W, q); g.fillStyle = '#f0b445'; g.fillRect(-W * 0.07, -q, W * 0.14, q); g.strokeStyle = '#f0b445'; g.lineWidth = unit * 0.09; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * unit * 0.24, -q - unit * 0.14, unit * 0.24, unit * 0.13, s * -0.4, 0, 7); g.stroke(); } g.restore(); }
     const a = B(-0.85, 1.6), b = B(0.85, 0); this.gift = { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, w: b[0] - a[0], h: b[1] - a[1] };
     if (!behind) drawStar();
-    if (v.state === 'WAIT_STAR') { const k = (now % 2300) / 2300; g.globalAlpha = 1 - k; g.strokeStyle = '#ffe0a0'; g.lineWidth = 2; g.beginPath(); g.arc(sp[0], sp[1], unit * (0.6 + k), 0, 7); g.stroke(); g.globalAlpha = 1; }
-    if (G >= 0 && G < gt.signature + 900 && this.pts) { g.fillStyle = '#ffd680'; const go = gt.frameSet - 550; for (let i = 0; i < this.seed.length; i++) { const s = this.seed[i], age = (G - 100 - s[0] * Math.max(go - 500, 200)) / 1000; if (age < 0) continue; const e = smooth(G, go + s[1] * 260, gt.signature - 330 + s[1] * 150), rise = 1 - Math.exp(-age * 1.1), x = mouth[0] + (s[2] - 0.5) * w * 0.55 * rise, y = mouth[1] - rise * (mouth[1] - h * 0.16) * (0.55 + 0.6 * s[1]), z = lerp(2.4, this.psize * 1.2, e); g.globalAlpha = 1 - smooth(G, gt.signature - 100, gt.signature + 700); g.fillRect(lerp(x, this.pts[i * 2], e) - z / 2, lerp(y, this.pts[i * 2 + 1], e) - z / 2, z, z); } g.globalAlpha = 1; }
+    if (v.state === 'WAIT_STAR') { const k = (now % 2300) / 2300; g.globalAlpha = 1 - k; g.strokeStyle = '#8dff95'; g.lineWidth = 2; g.beginPath(); g.arc(sp[0], sp[1], unit * (0.6 + k), 0, 7); g.stroke(); g.globalAlpha = 1; }
+    this.mouth = { x: mouth[0], y: mouth[1] };
     g.fillStyle = '#fff'; for (const [x, y, s] of this.flakes) { g.globalAlpha = 0.35 + s * 0.5; g.beginPath(); g.arc(((x + now * 0.000012 * (0.5 + s) + Math.sin(now * 0.0006 + s * 30) * 0.01) % 1) * w, ((y + now * 0.00005 * (0.5 + s)) % 1) * h, 0.8 + s * s * 2.4, 0, 7); g.fill(); } g.globalAlpha = 1;
   }
   fireworks(v, glow) {

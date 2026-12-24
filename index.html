@@ -7,9 +7,19 @@
 <meta name="referrer" content="no-referrer">
 <title></title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M50 6 80 44H66l22 30H58v18H42V74H12l22-30H20z' fill='%2329a366'/></svg>">
-<link rel="stylesheet" href="./css/style.css">
+<link rel="stylesheet" href="./css/style.css?v=20261225a">
 <script type="importmap">
-{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
+{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/",
+  "./js/audio.js": "./js/audio.js?v=20261225a",
+  "./js/config.js": "./js/config.js?v=20261225a",
+  "./js/default-config.js": "./js/default-config.js?v=20261225a",
+  "./js/drones.js": "./js/drones.js?v=20261225a",
+  "./js/editor.js": "./js/editor.js?v=20261225a",
+  "./js/lettering.js": "./js/lettering.js?v=20261225a",
+  "./js/share.js": "./js/share.js?v=20261225a",
+  "./js/shots.js": "./js/shots.js?v=20261225a",
+  "./js/stage2d.js": "./js/stage2d.js?v=20261225a",
+  "./js/stage3d.js": "./js/stage3d.js?v=20261225a" } }
 </script>
 </head>
 <body data-state="LOAD">
@@ -17,6 +27,7 @@
 <main id="app">
   <canvas id="stage" aria-hidden="true"></canvas>
   <div id="shade" aria-hidden="true"></div>
+  <canvas id="drones" aria-hidden="true"></canvas>
 
   <div id="intro" class="layer">
     <p id="introName"></p>
@@ -31,13 +42,13 @@
   <div id="giftHint" class="hint" aria-hidden="true" hidden></div>
 
   <div id="greeting" class="layer">
+    <h1 id="title"></h1>
     <div id="greetScroll">
-      <h1 id="title"></h1>
       <p id="message"></p>
       <p id="signOff"></p>
     </div>
   </div>
-  <canvas id="signature" aria-hidden="true"></canvas>
+  <div id="signature" aria-hidden="true"></div>
   <p id="signatureText" class="sr" hidden></p>
 
   <div id="tools">
@@ -87,6 +98,6 @@
 <div id="veil" aria-hidden="true"></div>
 <div id="loading" role="status"><span aria-hidden="true"></span><b class="sr"></b></div>
 <div id="toast" role="status"></div>
-<script type="module" src="./js/main.js"></script>
+<script type="module" src="./js/main.js?v=20261225a"></script>
 </body>
 </html>

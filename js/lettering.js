@@ -1,4 +1,4 @@
-// 名前や見出しの行割りと寸法、署名の描画と粒の目標点、箱の名札。
+// 名前や見出しの行割りと寸法、箱の名札。
 import { graphemes } from './config.js';
 
 const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -30,45 +30,6 @@ export function layoutText(text, { family, weight = 700, size, maxW, minScale = 
   }
   const width = Math.max(...lines.map((l) => textWidth(l, font(s))));
   return { lines, size: s, font: font(s), width, lineHeight: s * leading, height: s * leading * lines.length };
-}
-
-/**
- * 署名を描き、同じ画素から粒の目標点を取り出す。
- * cx, cy は画面上の中心（CSS px）。粒と最終文字はこの1つの計算結果を共有する。
- */
-export function drawSignature(canvas, L, cx, cy, dpr, gold) {
-  const pad = Math.ceil(L.size * 0.6), w = Math.ceil(L.width + pad * 2), h = Math.ceil(L.height + pad * 2);
-  const left = cx - w / 2, top = cy - h / 2;
-  canvas.width = Math.ceil(w * dpr); canvas.height = Math.ceil(h * dpr);
-  Object.assign(canvas.style, { width: canvas.width / dpr + 'px', height: canvas.height / dpr + 'px', transform: `translate(${left}px,${top}px)` });
-  const each = (g, fn) => L.lines.forEach((t, i) => fn(t, w / 2, pad + L.lineHeight * (i + 0.5)));
-  const setup = (g) => { g.font = L.font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; };
-
-  const g = canvas.getContext('2d'); g.scale(dpr, dpr); setup(g);
-  g.save(); g.shadowColor = '#ff9d2ecc'; g.shadowBlur = L.size * 0.32 * dpr; g.fillStyle = '#e8932c'; each(g, (t, x, y) => g.fillText(t, x, y)); g.restore();
-  g.lineWidth = Math.max(1.5, L.size * 0.045); g.strokeStyle = '#4a2a0a'; each(g, (t, x, y) => g.strokeText(t, x, y));
-  each(g, (t, x, y) => {
-    const f = g.createLinearGradient(0, y - L.size * 0.46, 0, y + L.size * 0.46);
-    f.addColorStop(0, '#fff8dc'); f.addColorStop(0.45, '#ffe7a3'); f.addColorStop(1, gold); g.fillStyle = f; g.fillText(t, x, y);
-  });
-
-  // 粒の目標点
-  try {
-    const k = Math.min(2, Math.max(1, 420 / w)), m = document.createElement('canvas'); m.width = Math.ceil(w * k); m.height = Math.ceil(h * k);
-    const q = m.getContext('2d', { willReadFrequently: true }); q.scale(k, k); setup(q); q.fillStyle = '#fff'; each(q, (t, x, y) => q.fillText(t, x, y));
-    const d = q.getImageData(0, 0, m.width, m.height).data; let area = 0;
-    for (let i = 3; i < d.length; i += 4) if (d[i] > 120) area++;
-    if (!area) throw new Error('empty mask');
-    const want = Math.min(4000, Math.max(1500, area / (k * k) / 3.2)), step = Math.max(0.5, Math.sqrt(area / want)), pts = [];
-    for (let y = step / 2; y < m.height; y += step) for (let x = step / 2; x < m.width; x += step) if (d[((y | 0) * m.width + (x | 0)) * 4 + 3] > 120) pts.push(left + x / k, top + y / k);
-    // 発生順が左から右へ偏らないよう混ぜる
-    for (let i = pts.length / 2 - 1, s = 1; i > 0; i--) { s = (s * 48271) % 2147483647; const j = s % (i + 1); for (const o of [0, 1]) [pts[i * 2 + o], pts[j * 2 + o]] = [pts[j * 2 + o], pts[i * 2 + o]]; }
-    return { points: Float32Array.from(pts), size: step / k };
-  } catch {
-    // 字形を取り出せないときは、署名の位置へ集めてから実文字へつなぐ
-    const pts = []; for (let i = 0; i < 1500; i++) { const a = i * 2.39996, r = Math.sqrt(i / 1500); pts.push(cx + Math.cos(a) * r * L.width * 0.5, cy + Math.sin(a) * r * L.height * 0.35); }
-    return { points: Float32Array.from(pts), size: 2 };
-  }
 }
 
 /** 箱の名札。戻り値の w, h は箱の寸法と同じ単位。長い名前では面を広げる。 */

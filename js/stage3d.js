@@ -73,7 +73,7 @@ export class Stage3D {
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.3, 700);
     this.px = { value: 1 };            // 1ワールド単位が距離1で何画素になるか
     this.clock = { value: 0 };
-    this.star = { x: 0, y: 0, r: 0 }; this.gift = { x: 0, y: 0, w: 0, h: 0 };
+    this.mouth = { x: 0, y: 0 }; this.star = { x: 0, y: 0, r: 0 }; this.gift = { x: 0, y: 0, w: 0, h: 0 };
     this.fws = []; this.onBurst = () => {};
     this.ground = { uRing: { value: new THREE.Vector2(0, 0) }, uStarP: { value: new THREE.Vector4() }, uBoxP: { value: new THREE.Vector4(BOX.x, BOX.z, 0, 0) }, uCot: { value: new THREE.Vector4() }, uTree: { value: 0 }, uFw: { value: new THREE.Color(0, 0, 0) } };
     this.build();
@@ -193,7 +193,7 @@ export class Stage3D {
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           {vec2 w=vW.xz;float R=length(w);float n=.7+.6*fbm(w*1.6);
           float dr=(R-uRing.x)/(.35+uRing.x*.045);totalEmissiveRadiance+=vec3(1.,.66,.22)*uRing.y*n*(exp(-dr*dr)*1.5+.28*exp(-max(-dr,0.)*.28)*step(dr,0.));
-          totalEmissiveRadiance+=vec3(1.,.63,.2)*uStarP.z*n*exp(-dot(w-uStarP.xy,w-uStarP.xy)/1.5);
+          totalEmissiveRadiance+=vec3(.2,1.,.3)*uStarP.z*n*exp(-dot(w-uStarP.xy,w-uStarP.xy)/1.5);
           totalEmissiveRadiance+=vec3(1.,.66,.26)*uBoxP.z*n/(1.+.55*pow(length(w-uBoxP.xy)+.001,2.2));
           totalEmissiveRadiance+=vec3(1.,.55,.2)*uTree*n*.17*exp(-R*R/62.);
           vec2 c=(w-uCot.xy)*vec2(.42,.24);totalEmissiveRadiance+=vec3(1.,.5,.16)*uCot.z*n*exp(-dot(c,c))*step(-3.,w.y-uCot.y);
@@ -353,7 +353,7 @@ export class Stage3D {
   buildStar() {
     // 厚み・面取り・中央の稜線を持つ五芒星
     const pos = [], col = [], ring = (R, r, z) => Array.from({ length: 10 }, (_, i) => { const a = (i * Math.PI) / 5, q = i % 2 ? r : R; return new V3(Math.sin(a) * q, Math.cos(a) * q, z); });
-    const core = [1, 0.86, 0.5], mid = [1, 0.62, 0.17], rim = [0.75, 0.33, 0.045];
+    const core = [0.06, 0.72, 0.08], mid = [0.02, 0.68, 0.03], rim = [0.006, 0.42, 0.01];
     const tri = (a, b, c, ca, cb, cc) => { for (const [p, k] of [[a, ca], [b, cb], [c, cc]]) { pos.push(p.x, p.y, p.z); col.push(...k); } };
     for (const s of [1, -1]) {
       const inner = ring(0.86, 0.36, 0.1 * s), outer = ring(1, 0.42, 0.035 * s), o = new V3(0, 0, 0.3 * s);
@@ -366,23 +366,15 @@ export class Stage3D {
     const f = ring(1, 0.42, 0.035), b = ring(1, 0.42, -0.035);
     for (let i = 0; i < 10; i++) { const j = (i + 1) % 10; tri(f[i], f[j], b[j], rim, rim, rim); tri(f[i], b[j], b[i], rim, rim, rim); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.28, emissive: 0xffffff, emissiveIntensity: 0.6, envMapIntensity: 2, side: THREE.DoubleSide });
-    // uGreen: 0=金 1=緑。頂上に収まるときに切り替わる
-    this.starGreen = { value: 0 };
-    mat.onBeforeCompile = (s) => {
-      s.uniforms.uGreen = this.starGreen;
-      s.fragmentShader = 'uniform float uGreen;\n' + s.fragmentShader
-        .replace('#include <color_fragment>', 'vec3 starC=mix(vColor.rgb,vec3(vColor.b*.12,vColor.r*.72,vColor.b*.16),uGreen);diffuseColor.rgb*=starC;')
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance*=starC;');
-    };
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.95, roughness: 0.34, emissive: 0xffffff, emissiveIntensity: 0.6, envMapIntensity: 1.2, side: THREE.DoubleSide });
+    mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance*=vColor;'); };
     this.starMesh = new THREE.Mesh(g, mat); this.scene.add(this.starMesh);
-    this.starGlow = this.sprite(this.glow, 0xffb347, 1); this.starFlare = this.sprite(this.flare, 0xffe2a0, 1.6);
-    this.starLight = new THREE.PointLight(0xffb550, 12, 14, 1.7); this.scene.add(this.starLight);
-    this.starTints = [[this.starGlow.material.color, 0x2dff4e, 1], [this.starFlare.material.color, 0x8dff95, 1.6], [this.starLight.color, 0x4dff66, 1]].map(([c, hex, k]) => ({ c, gold: c.clone(), green: new THREE.Color(hex).multiplyScalar(k) }));
+    this.starGlow = this.sprite(this.glow, 0x2dff4e, 1); this.starFlare = this.sprite(this.flare, 0x8dff95, 1.6);
+    this.starLight = new THREE.PointLight(0x4dff66, 12, 14, 1.7); this.scene.add(this.starLight);
     this.ringMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
       ...additive, fog: false, uniforms: { uR: { value: 0 }, uA: { value: 0 } },
       vertexShader: 'varying vec2 v;void main(){v=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec2 v;uniform float uR,uA;void main(){float d=abs(length(v)-uR);gl_FragColor=vec4(vec3(1.,.83,.5)*uA*(smoothstep(.022,.006,d)+.25*exp(-d*26.)),1.);${OUT}}`,
+      fragmentShader: `varying vec2 v;uniform float uR,uA;void main(){float d=abs(length(v)-uR);gl_FragColor=vec4(vec3(.55,1.,.6)*uA*(smoothstep(.022,.006,d)+.25*exp(-d*26.)),1.);${OUT}}`,
     }));
     this.scene.add(this.ringMesh);
   }
@@ -492,7 +484,7 @@ export class Stage3D {
       attribute vec3 aV;attribute float aE,aS;uniform float uS,uPx;varying vec4 c;
       void main(){float a=(uS-aE)*.001,L=.75+aS*1.25;float k=a<0.||uS<0.?0.:1.-a/L;vec3 p=position+aV*(.10+a*.75)+vec3(0.,-.28*a*a,0.);
       vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=k>0.?projectionMatrix*m:vec4(9.,9.,9.,1.);
-      gl_PointSize=max(uPx*mix(.07,.19,aS*aS)*(.4+.6*k)/-m.z,1.5);c=vec4(mix(vec3(1.,.5,.12),vec3(1.,.85,.5),k),k*k*(1.1+.9*sin(a*30.*(.5+aS)+aS*60.)));}`, dot);
+      gl_PointSize=max(uPx*mix(.07,.19,aS*aS)*(.4+.6*k)/-m.z,1.5);c=vec4(mix(vec3(.1,1.,.2),vec3(.6,1.,.65),k),k*k*(1.1+.9*sin(a*30.*(.5+aS)+aS*60.)));}`, dot);
     this.trail.renderOrder = 3;
 
     // 頂上で広がる光の粉
@@ -511,29 +503,6 @@ export class Stage3D {
       vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=k>0.?projectionMatrix*m:vec4(9.,9.,9.,1.);gl_PointSize=max(uPx*mix(.05,.15,aS.w*aS.w)/-m.z,1.5);
       c=vec4(1.,.72,.3,k*(.9+.6*sin(a*14.+aS.z*50.)));}`, dot);
 
-    // 署名の粒。画面座標（CSS px）で動かし、最終文字と同じ計算結果を目標にする。
-    this.sigU = { uG: { value: -1 }, uBox: { value: new THREE.Vector2() }, uView: { value: new THREE.Vector2(1, 1) }, uDpr: { value: 1 }, uGo: { value: this.tm.giftTap.frameSet - 550 }, uEnd: { value: this.tm.giftTap.signature }, uSize: { value: 2 } };
-    this.sig = null;
-  }
-
-  /** points: 目標点 [x,y,…]（CSS px）。size: 粒の間隔 */
-  setSignature(points, size) {
-    if (this.sig) { this.scene.remove(this.sig); this.sig.geometry.dispose(); this.sig.material.dispose(); }
-    const n = points.length / 2, rnd = rng(n + 11);
-    this.sigU.uSize.value = size;
-    this.sig = this.points({ aQ: [points, 2], aS: [Float32Array.from({ length: n * 4 }, rnd), 4] }, this.sigU, `
-      attribute vec2 aQ;attribute vec4 aS;uniform float uG,uDpr,uGo,uEnd,uSize;uniform vec2 uBox,uView;varying vec4 c;
-      void main(){float birth=100.+aS.x*max(uGo-500.,200.);float a=max(uG-birth,0.)*.001;
-      float H=uBox.y-uView.y*.16;vec2 f=uBox;float rise=1.-exp(-a*(.75+aS.y*.7));
-      f.y-=rise*H*(.55+.65*aS.z);f.x+=(aS.w-.5)*uView.x*.62*pow(max(rise,0.),1.5)+sin(a*2.6+aS.y*30.)*min(uView.x*.02,18.)*rise;
-      float e=smoothstep(uGo+aS.y*260.,uEnd-330.+aS.y*150.,uG);e=e*e*(3.-2.*e);
-      vec2 p=mix(f,aQ,e);p+=vec2(sin(uG*.006+aS.x*40.),cos(uG*.005+aS.w*40.))*1.2*(1.-e);
-      float al=uG<birth?0.:min(a*5.,1.)*(1.-smoothstep(uEnd-120.,uEnd+380.+aS.z*500.,uG));
-      gl_Position=al>0.?vec4(p.x/uView.x*2.-1.,1.-p.y/uView.y*2.,0.,1.):vec4(9.,9.,9.,1.);
-      gl_PointSize=mix(2.6+aS.z*3.2,uSize*2.3,e)*uDpr;
-      c=vec4(mix(vec3(1.,.6,.18),vec3(1.,.8,.42),e),al*mix(.75+.5*sin(uG*.02+aS.z*60.),1.05+.3*sin(uG*.012+aS.x*60.),e));}`,
-      `varying vec4 c;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;gl_FragColor=vec4(c.rgb*c.a*(exp(-r*r*5.)*1.25),1.);${OUT}}`, { depthTest: false });
-    this.sig.renderOrder = 20;
   }
 
   buildFireworks() {
@@ -585,7 +554,6 @@ export class Stage3D {
     const q = TIERS[this.tier], dpr = Math.min(this.deviceDpr, q.dpr, 2), { w, h } = this;
     this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false);
     this.px.value = (h * dpr) / (2 * Math.tan((FOV * Math.PI) / 360));
-    this.sigU.uDpr.value = dpr; this.sigU.uView.value.set(w, h);
     this.snow.geometry.setDrawRange(0, Math.round(this.snowMax * q.snow));
     if (q.bloom) {
       if (!this.composer) {
@@ -668,14 +636,12 @@ export class Stage3D {
     }
     m.position.set(...p); m.rotation.set(0, spin, 0); m.scale.setScalar(big * Math.max(fade, 0.001) * (1 + 0.18 * crown + 0.12 * flash));
     m.material.emissiveIntensity = 0.62 + 0.5 * crown + 0.7 * flash;
-    const green = S < 0 ? 0 : this.reduced ? (S < st.lift ? 0 : 1) : smooth(S, st.crown - 350, st.crown + 100);
-    this.starGreen.value = green; for (const t of this.starTints) t.c.lerpColors(t.gold, t.green, green);
     const breathe = 1 + 0.07 * Math.sin(now * 0.0023), g = this.starGlow;
     const toCam = new V3().copy(this.camera.position).sub(m.position).normalize().multiplyScalar(0.35);
     g.position.copy(m.position).add(toCam); g.scale.setScalar(big * (6.4 + 9 * crown + 5 * flash) * breathe); g.material.opacity = fade * (0.62 + 0.38 * Math.min(1, crown + flash));
     const f = this.starFlare; f.position.copy(m.position).add(toCam.multiplyScalar(1.6)); f.scale.setScalar(big * (6 + 14 * crown)); f.material.opacity = clamp(crown * 0.95 + flash * 0.5); f.visible = f.material.opacity > 0.01;
-    this.starLight.position.set(p[0], p[1] + 0.1, p[2] + (S < 0 ? 0.5 : 0)); this.starLight.intensity = fade * (12 + 34 * crown + 12 * flash);
-    const low = clamp(1.6 - p[1] * 0.42); this.ground.uStarP.value.set(p[0], p[2], fade * low * 0.95 * breathe, 0);
+    this.starLight.position.set(p[0], p[1] + 0.1, p[2] + (S < 0 ? 0.5 : 0)); this.starLight.intensity = fade * (S < 0 ? 5 : lerp(5, 12, smooth(S, 0, st.arrive)) + 34 * crown + 8 * flash);
+    const low = clamp(1.6 - p[1] * 0.42); this.ground.uStarP.value.set(p[0], p[2], fade * low * 0.5 * breathe, 0);
     const r = this.ringMesh; r.visible = v.state === 'WAIT_STAR';
     if (r.visible) { const k = this.reduced ? 0.6 : ((now - v.waitAt) % 2300) / 2300; r.position.copy(m.position); r.quaternion.copy(this.camera.quaternion); r.scale.setScalar(1.5); r.material.uniforms.uR.value = lerp(0.34, 0.95, 1 - Math.pow(1 - k, 2)); r.material.uniforms.uA.value = 0.95 * smooth(k, 0, 0.12) * (1 - smooth(k, 0.3, 1)); }
     this.uS.value = S < 0 ? -1 : Math.min(S, 1e5); this.trail.visible = S >= 0 && S < st.crown + 2500 && !this.reduced;
@@ -718,7 +684,7 @@ export class Stage3D {
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; const q = new V3();
     for (const x of [-0.8, 0.8]) for (const y of [0, 1.65]) for (const z of [-0.6, 0.62]) { this.giftGroup.localToWorld(q.set(x, y, z)); const s = this.toScreen(q); x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y); }
     this.gift = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
-    const mouth = this.toScreen(gl.position); this.sigU.uBox.value.set(mouth.x, mouth.y); this.sigU.uG.value = G; if (this.sig) this.sig.visible = G >= 0 && G < gt.signature + 1200;
+    this.mouth = this.toScreen(gl.position);
   }
 
   updateFireworks(v) {

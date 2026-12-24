@@ -3,19 +3,20 @@ import { loadConfig, fill } from './config.js';
 import { readCard } from './share.js';
 import { CardAudio } from './audio.js';
 import { Editor, errorText, guardIme } from './editor.js';
-import { layoutText, drawSignature, textWidth } from './lettering.js';
+import { layoutText, textWidth } from './lettering.js';
+import { Drones } from './drones.js';
 import { clamp, smooth, reducedVeil } from './shots.js';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
-const ui = Object.fromEntries(['app', 'stage', 'intro', 'introName', 'introLine', 'starHit', 'giftHit', 'starHint', 'giftHint', 'giftPointer', 'giftRings', 'greetScroll', 'title', 'message', 'signOff', 'signature', 'signatureText', 'audioBtn', 'langBtn', 'langMenu', 'previewBack', 'panel', 'createPrompt', 'arrows', 'newSender', 'createBtn', 'newSenderErr', 'veil', 'loading', 'toast'].map((id) => [id, $(id)]));
+const ui = Object.fromEntries(['app', 'stage', 'drones', 'intro', 'introName', 'introLine', 'starHit', 'giftHit', 'starHint', 'giftHint', 'giftPointer', 'giftRings', 'greetScroll', 'title', 'message', 'signOff', 'signature', 'signatureText', 'audioBtn', 'langBtn', 'langMenu', 'previewBack', 'panel', 'createPrompt', 'arrows', 'newSender', 'createBtn', 'newSenderErr', 'veil', 'loading', 'toast'].map((id) => [id, $(id)]));
 
 const config = await loadConfig();
 const tm = config.timingMs;
 const reducedQuery = matchMedia('(prefers-reduced-motion: reduce)');
 const reduced = reducedQuery.matches;
 
-for (const [k, v] of Object.entries({ gold: config.style.gold, text: config.style.text, panel: config.style.panel, button: config.style.button, display: config.style.displayFont, body: config.style.bodyFont })) document.documentElement.style.setProperty('--' + k, v);
+for (const [k, v] of Object.entries({ gold: config.style.gold, text: config.style.text, panel: config.style.panel, button: config.style.button, display: config.style.displayFont, led: config.style.ledFont, body: config.style.bodyFont })) document.documentElement.style.setProperty('--' + k, v);
 
 let locale = config.locale, card = config.card, received = null, preview = false, draft = null;
 const copy = () => config.copy[locale];
@@ -33,6 +34,7 @@ const cues = [
   ['G', () => tm.giftTap.panelReady, () => { ui.panel.inert = false; }],
 ];
 const audio = new CardAudio(config.audio, { onChange: paintAudio, onUnavailable: () => toast(copy().audioUnavailable) });
+const drones = new Drones(ui.drones, { reduced });
 const showPanel = () => config.sharing.enabled && !preview;
 
 function view() {
@@ -122,33 +124,36 @@ document.body.append(probe);
 
 function layout() {
   const W = ui.app.clientWidth, H = ui.app.clientHeight, cs = getComputedStyle(probe), safeT = parseFloat(cs.paddingTop) || 0, safeX = Math.max(parseFloat(cs.paddingLeft) || 0, parseFloat(cs.paddingRight) || 0);
-  const { displayFont: df, bodyFont: bf } = config.style, v = { sender: card.sender }, c = copy(), px = (n) => n + 'px';
+  const { bodyFont: bf, ledFont: lf, ledTitle, ledName } = config.style, LW = 500, v = { sender: card.sender }, c = copy(), px = (n) => n + 'px';
   const wide = W - 2 * (safeX + 18), clear = W - 2 * (safeX + 62);            // clear: 右上のボタンを避けた幅
 
   // 到着画面
-  const name = layoutText(fill(c.introName, v), { family: df, size: 0.11 * H, maxW: W < 600 ? wide : Math.min(clear, W * 0.86) });
+  drones.resize(W, H, devicePixelRatio || 1);
+  const led = (el, key, L, cy, color) => el.classList.toggle('plain', !drones.setText(key, L, lf, LW, W / 2, cy, color));
+  const name = layoutText(fill(c.introName, v), { family: lf, weight: LW, size: 0.12 * H, maxW: W < 600 ? wide : Math.min(clear, W * 0.86) });
   const top = Math.max(0.11 * H, safeT + (W < 600 ? 58 : 8) + name.height / 2);
-  ui.introName.textContent = name.lines.join('\n'); Object.assign(ui.introName.style, { fontSize: px(name.size), top: px(top) });
+  ui.introName.textContent = name.lines.join('\n'); Object.assign(ui.introName.style, { fontSize: px(name.size), top: px(top) }); led(ui.introName, 'intro', name, top, ledName);
   const line = clamp(0.034 * H, 16, 32); ui.introLine.style.fontSize = px(line);
   ui.introLine.style.top = px(Math.max(0.2 * H, top + name.height / 2 + H * 0.012 + ui.introLine.offsetHeight / 2));
 
   // 完成画面。先に文字の領域を確保し、残りに木を収める。
-  const title = layoutText(card.title, { family: df, size: clamp(0.06 * H, 22, 64), maxW: Math.min(audio.available || preview ? clear : wide, W * 0.9), leading: 1.2 });
+  const title = layoutText(card.title, { family: lf, weight: LW, size: clamp(W < H ? 0.1 * H : 0.095 * H, 32, 110), maxW: Math.min(audio.available || preview ? clear : wide, W * 0.9), minScale: 0.7, leading: 1.2 });
   ui.title.textContent = title.lines.join('\n'); ui.title.style.fontSize = px(title.size);
   const long = Math.max(...card.message.split('\n').map((l) => textWidth(l, `600 100px ${bf}`))) / 100;
   let ms = Math.max(16, Math.min(clamp(0.03 * H, 16, 34), (wide - 34) / long)); ui.message.style.fontSize = px(ms);
   if (ui.message.offsetHeight > H * 0.16 && ms <= 16) { ms = 14; ui.message.style.fontSize = '14px'; }
   ui.message.style.maxWidth = 'none'; ui.signOff.style.fontSize = px(clamp(0.024 * H, 14, 26));
-  let y = Math.max(0.06 * H - title.height / 2, safeT + 8); const y0 = y, gap = Math.max(2, 0.004 * H);
-  ui.greetScroll.style.top = px(y); y += title.height;
+  let y = Math.max(0.065 * H - title.height / 2, safeT + 8); ui.title.style.top = px(y); led(ui.title, 'title', title, y + title.height / 2, ledTitle);
+  y += title.height; const y0 = y, gap = Math.max(2, 0.004 * H);
+  ui.greetScroll.style.top = px(y);
   const place = (el, centre) => { if (el.hidden) return; const h = el.offsetHeight, t = Math.max(y + gap, centre * H - h / 2); el.style.marginTop = px(t - y); y = t + h; };
   place(ui.message, 0.12); place(ui.signOff, 0.16);
-  const maxText = H * (W < H ? 0.4 : 0.34), over = y - y0 > maxText;
+  const maxText = Math.max(72, H * (W < H ? 0.4 : 0.34) - title.height), over = y - y0 > maxText;
   ui.greetScroll.classList.toggle('scroll', over); ui.greetScroll.style.height = over ? px(maxText) : ''; if (over) { y = y0 + maxText; ui.greetScroll.tabIndex = 0; } else { ui.greetScroll.removeAttribute('tabindex'); ui.greetScroll.scrollTop = 0; }
 
-  const sig = layoutText(fill(c.signature, v), { family: df, size: clamp(0.1 * H, 30, 130), maxW: Math.min(wide, W * 0.86), leading: 1.12 });
-  const sy = Math.max(y + 0.008 * H + sig.height / 2, (card.signOff ? 0.29 : 0.26) * H), dpr = Math.min(devicePixelRatio || 1, 2);
-  const mask = drawSignature(ui.signature, sig, W / 2, sy, dpr, config.style.gold);
+  const sig = layoutText(fill(c.signature, v), { family: lf, weight: LW, size: clamp(0.115 * H, 34, 140), maxW: Math.min(wide, W * 0.86), leading: 1.12 });
+  const sy = Math.max(y + 0.008 * H + sig.height / 2, (card.signOff ? 0.29 : 0.26) * H);
+  ui.signature.textContent = sig.lines.join('\n'); Object.assign(ui.signature.style, { fontSize: px(sig.size), top: px(sy) }); led(ui.signature, 'name', sig, sy, ledName); drones.arrange();
 
   const wasHidden = ui.panel.hidden; ui.panel.hidden = false; const panelH = showPanel() ? ui.panel.offsetHeight : 0; ui.panel.hidden = wasHidden;
   const pct = (n) => (n / H) * 100, sigBottom = pct(sy + sig.height / 2), textHalf = Math.max(title.width, sig.width, Math.min(wide, long * ms)) / 2, sigLeft = 50 - (sig.width / 2 / W) * 100, narrow = W < H;
@@ -156,7 +161,6 @@ function layout() {
   geo = { W, H, panelH };
   const moonR = narrow ? 0 : 4.7 * (H / W) + 1.5;
   stage.resize(W, H, devicePixelRatio || 1, { starY, rootY, sigBottom, sigLeft, moonX: narrow ? 17 : clamp(Math.min(33, 50 - (textHalf / W) * 100 - moonR), 9, 33), moonY: narrow ? sigBottom + 7 : 19 });
-  stage.setSignature(mask.points, mask.size);
 }
 let pending = 0;
 const relayout = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(() => { if (stage && geo && (ui.app.clientWidth !== geo.W || ui.app.clientHeight !== geo.H)) { layout(); paint(); } }); };
@@ -172,7 +176,7 @@ function keyboard() {
 /* ---------- 描画 ---------- */
 const move = (el, x, y) => { el.style.transform = `translate(${x}px,${y}px)`; };
 function paint() {
-  const v = view(); stage.render(v);
+  const v = view(); stage.render(v); drones.render(v, tm, stage.mouth);
   const { T, S, G } = v, { W, H, panelH } = geo;
   ui.veil.style.opacity = Math.max(clock.t0 < 0 ? 1 : 1 - smooth(T, 0, 600), reducedVeil(v, tm));
   if (state === 'WAIT_STAR') {
@@ -277,4 +281,4 @@ const wire = () => { stage.onBurst = () => audio.effect('firework'); };
 }
 
 // 確認用。?debug を付けたときだけ、時計を手動で進められる。
-if (query.has('debug')) window.__xmas = { get state() { return state; }, get view() { return view(); }, get stage() { return stage; }, audio, clock, config, get card() { return card; }, get received() { return received; }, hold: (on = true) => { manual = on; }, step: (ms, slice = 50) => { for (let t = ms; t > 0; t -= slice) step(Math.min(slice, t)); return state; } };
+if (query.has('debug')) window.__xmas = { get state() { return state; }, get view() { return view(); }, get stage() { return stage; }, drones, audio, clock, config, get card() { return card; }, get received() { return received; }, hold: (on = true) => { manual = on; }, step: (ms, slice = 50) => { for (let t = ms; t > 0; t -= slice) step(Math.min(slice, t)); return state; } };

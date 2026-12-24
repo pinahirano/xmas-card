@@ -4,7 +4,7 @@ export default {
   "locale": "ja",
   "card": {
     "sender": "Pina",
-    "title": "メリークリスマス！",
+    "title": "Merry Christmas",
     "message": "いつも光と幸せに包まれますように！",
     "signOff": "心をこめて、",
     "musicId": "silent"
@@ -104,6 +104,9 @@ export default {
   "style": {
     "displayFont": "'Hiragino Mincho ProN', 'Yu Mincho', serif",
     "bodyFont": "'Hiragino Sans', 'Yu Gothic', sans-serif",
+    "ledFont": "'Hiragino Maru Gothic ProN', 'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif",
+    "ledTitle": "#FFC24A",
+    "ledName": "#8FE3FF",
     "gold": "#FFD369",
     "text": "#FFFFFF",
     "panel": "#070F1F",
