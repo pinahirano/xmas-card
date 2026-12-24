@@ -34,7 +34,7 @@ export class Stage2D {
 
     const pos = S < 0 ? starIdle(now) : this.reduced ? (S < st.lift ? this.from : [0, STAR_TOP, 0]) : starPath(S, this.from, tm), sp = P(...pos), unit = Math.abs(P(0, 1, 0)[1] - P(0, 0, 0)[1]);
     const behind = S > st.lift && S < st.arrive - 100 && pos[2] < 0;
-    const drawStar = () => { const cr = S < 0 ? 0 : Math.exp(-Math.pow((S - st.crown) / 350, 2)), R = unit * lerp(0.5, 0.75, smooth(S, st.lift, st.arrive)); glow(...sp, R * (3 + cr * 5), '#ffb347', 0.9); g.beginPath(); for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5, q = i % 2 ? R * 0.42 : R; g.lineTo(sp[0] + Math.sin(a) * q, sp[1] - Math.cos(a) * q); } g.closePath(); g.fillStyle = '#ffe39a'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#c98a24'; g.stroke(); this.star = { x: sp[0], y: sp[1], r: R }; };
+    const drawStar = () => { const green = S >= (this.reduced ? st.lift : st.crown - 100); const cr = S < 0 ? 0 : Math.exp(-Math.pow((S - st.crown) / 350, 2)), R = unit * lerp(0.5, 0.75, smooth(S, st.lift, st.arrive)); glow(...sp, R * (3 + cr * 5), green ? '#2dff4e' : '#ffb347', 0.9); g.beginPath(); for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5, q = i % 2 ? R * 0.42 : R; g.lineTo(sp[0] + Math.sin(a) * q, sp[1] - Math.cos(a) * q); } g.closePath(); g.fillStyle = green ? '#9dffa0' : '#ffe39a'; g.fill(); g.lineWidth = 2; g.strokeStyle = green ? '#1f9a3a' : '#c98a24'; g.stroke(); this.star = { x: sp[0], y: sp[1], r: R }; };
     this.fireworks(v, glow);
     if (behind) drawStar();
     poly([P(-0.35, 0, 0), P(-0.35, 1.6, 0), P(0.35, 1.6, 0), P(0.35, 0, 0)], '#3d2413');

@@ -3,7 +3,7 @@ export default {
   "version": 1,
   "locale": "ja",
   "card": {
-    "sender": "from Pina",
+    "sender": "Pina",
     "title": "メリークリスマス！",
     "message": "いつも光と幸せに包まれますように！",
     "signOff": "心をこめて、",

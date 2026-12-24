@@ -367,10 +367,18 @@ export class Stage3D {
     for (let i = 0; i < 10; i++) { const j = (i + 1) % 10; tri(f[i], f[j], b[j], rim, rim, rim); tri(f[i], b[j], b[i], rim, rim, rim); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.28, emissive: 0xffffff, emissiveIntensity: 0.6, envMapIntensity: 2, side: THREE.DoubleSide });
-    mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance*=vColor;'); };
+    // uGreen: 0=金 1=緑。頂上に収まるときに切り替わる
+    this.starGreen = { value: 0 };
+    mat.onBeforeCompile = (s) => {
+      s.uniforms.uGreen = this.starGreen;
+      s.fragmentShader = 'uniform float uGreen;\n' + s.fragmentShader
+        .replace('#include <color_fragment>', 'vec3 starC=mix(vColor.rgb,vec3(vColor.b*.12,vColor.r*.72,vColor.b*.16),uGreen);diffuseColor.rgb*=starC;')
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance*=starC;');
+    };
     this.starMesh = new THREE.Mesh(g, mat); this.scene.add(this.starMesh);
     this.starGlow = this.sprite(this.glow, 0xffb347, 1); this.starFlare = this.sprite(this.flare, 0xffe2a0, 1.6);
     this.starLight = new THREE.PointLight(0xffb550, 12, 14, 1.7); this.scene.add(this.starLight);
+    this.starTints = [[this.starGlow.material.color, 0x2dff4e, 1], [this.starFlare.material.color, 0x8dff95, 1.6], [this.starLight.color, 0x4dff66, 1]].map(([c, hex, k]) => ({ c, gold: c.clone(), green: new THREE.Color(hex).multiplyScalar(k) }));
     this.ringMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
       ...additive, fog: false, uniforms: { uR: { value: 0 }, uA: { value: 0 } },
       vertexShader: 'varying vec2 v;void main(){v=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -487,12 +495,12 @@ export class Stage3D {
       gl_PointSize=max(uPx*mix(.07,.19,aS*aS)*(.4+.6*k)/-m.z,1.5);c=vec4(mix(vec3(1.,.5,.12),vec3(1.,.85,.5),k),k*k*(1.1+.9*sin(a*30.*(.5+aS)+aS*60.)));}`, dot);
     this.trail.renderOrder = 3;
 
-    // 頂上で広がる金粉
+    // 頂上で広がる光の粉
     const DN = 260;
     this.dust = this.points({ aV: [many(DN * 3, () => rnd() * 2 - 1), 3], aS: [many(DN, rnd), 1] }, { uA: { value: -1 } }, `
       attribute vec3 aV;attribute float aS;uniform float uA,uPx;varying vec4 c;
       void main(){float a=uA*.001,L=1.2+aS*1.4,k=a<0.?0.:max(0.,1.-a/L);vec3 p=vec3(0.,${STAR_TOP.toFixed(2)},0.)+normalize(aV)*(1.-exp(-a*2.6))*(1.+aS*2.6)+vec3(0.,-.75*a*a,0.);
-      vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=k>0.?projectionMatrix*m:vec4(9.,9.,9.,1.);gl_PointSize=max(uPx*.15*(.5+aS)/-m.z,1.5);c=vec4(1.,.74,.32,k*(1.1+.8*sin(a*22.+aS*50.)));}`, dot);
+      vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=k>0.?projectionMatrix*m:vec4(9.,9.,9.,1.);gl_PointSize=max(uPx*.15*(.5+aS)/-m.z,1.5);c=vec4(.35,1.,.4,k*(1.1+.8*sin(a*22.+aS*50.)));}`, dot);
 
     // 箱から立ち上る粒
     const RN = 420;
@@ -660,6 +668,8 @@ export class Stage3D {
     }
     m.position.set(...p); m.rotation.set(0, spin, 0); m.scale.setScalar(big * Math.max(fade, 0.001) * (1 + 0.18 * crown + 0.12 * flash));
     m.material.emissiveIntensity = 0.62 + 0.5 * crown + 0.7 * flash;
+    const green = S < 0 ? 0 : this.reduced ? (S < st.lift ? 0 : 1) : smooth(S, st.crown - 350, st.crown + 100);
+    this.starGreen.value = green; for (const t of this.starTints) t.c.lerpColors(t.gold, t.green, green);
     const breathe = 1 + 0.07 * Math.sin(now * 0.0023), g = this.starGlow;
     const toCam = new V3().copy(this.camera.position).sub(m.position).normalize().multiplyScalar(0.35);
     g.position.copy(m.position).add(toCam); g.scale.setScalar(big * (6.4 + 9 * crown + 5 * flash) * breathe); g.material.opacity = fade * (0.62 + 0.38 * Math.min(1, crown + flash));
