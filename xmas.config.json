@@ -16,7 +16,7 @@
       "loadingLabel": "カードを準備しています",
       "introName": "{sender}",
       "introLine": "さんからクリスマスのサプライズが届きました 🎄",
-      "giftLabel": "送り主：",
+      "giftLabel": "贈り主：",
       "giftName": "{sender}",
       "signature": "{sender}",
       "starHint": "星をタップ ✨",
@@ -30,7 +30,7 @@
       "audioUnavailable": "音声を再生できないため、映像のみで続けます。",
       "createPrompt": "💙 あなたの名前で送りましょう",
       "arrows": "👇👇👇👇",
-      "senderLabel": "送り主のお名前",
+      "senderLabel": "贈り主のお名前",
       "senderPlaceholder": "👉 お名前を入力してください",
       "createButton": "👉 作る",
       "editorHeading": "あなたのカード",
@@ -73,7 +73,8 @@
   "timingMs": {
     "scene": { "intro": 1600, "closeUp": 5000 },
     "starTap": { "lift": 500, "arrive": 4100, "crown": 4700, "pushToGift": 6700, "giftReady": 9200 },
-    "giftTap": { "firstLaunch": 1200, "firstBurst": 2100, "beamOff": 2650, "frameSet": 3250, "signature": 3800, "greeting": 4000, "panel": 5650, "panelReady": 6250 }
+    "giftTap": { "firstLaunch": 1200, "firstBurst": 2100, "beamOff": 2650, "frameSet": 3250, "signature": 3800, "greeting": 4000, "panel": 5650, "panelReady": 6250 },
+    "droneShow": { "hold": 3400, "morph": 1500 }
   },
   "style": {
     "displayFont": "'Hiragino Mincho ProN', 'Yu Mincho', serif",

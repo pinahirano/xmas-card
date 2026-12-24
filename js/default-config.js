@@ -17,7 +17,7 @@ export default {
       "loadingLabel": "カードを準備しています",
       "introName": "{sender}",
       "introLine": "さんからクリスマスのサプライズが届きました 🎄",
-      "giftLabel": "送り主：",
+      "giftLabel": "贈り主：",
       "giftName": "{sender}",
       "signature": "{sender}",
       "starHint": "星をタップ ✨",
@@ -31,7 +31,7 @@ export default {
       "audioUnavailable": "音声を再生できないため、映像のみで続けます。",
       "createPrompt": "💙 あなたの名前で送りましょう",
       "arrows": "👇👇👇👇",
-      "senderLabel": "送り主のお名前",
+      "senderLabel": "贈り主のお名前",
       "senderPlaceholder": "👉 お名前を入力してください",
       "createButton": "👉 作る",
       "editorHeading": "あなたのカード",
@@ -99,6 +99,10 @@ export default {
       "greeting": 4000,
       "panel": 5650,
       "panelReady": 6250
+    },
+    "droneShow": {
+      "hold": 3400,
+      "morph": 1500
     }
   },
   "style": {

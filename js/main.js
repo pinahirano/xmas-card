@@ -136,27 +136,26 @@ function layout() {
   const line = clamp(0.034 * H, 16, 32); ui.introLine.style.fontSize = px(line);
   ui.introLine.style.top = px(Math.max(0.2 * H, top + name.height / 2 + H * 0.012 + ui.introLine.offsetHeight / 2));
 
-  // 完成画面。先に文字の領域を確保し、残りに木を収める。
-  const title = layoutText(card.title, { family: lf, weight: LW, size: clamp(W < H ? 0.1 * H : 0.095 * H, 32, 110), maxW: Math.min(audio.available || preview ? clear : wide, W * 0.9), minScale: 0.7, leading: 1.2 });
-  ui.title.textContent = title.lines.join('\n'); ui.title.style.fontSize = px(title.size);
+  // 完成画面。上から本文、結び、ドローンの文字（見出しと名前が同じ場所で入れ替わる）。残りに木を収める。
+  const narrow = W < H, big = Math.min(wide, W * 0.88);
+  const title = layoutText(card.title, { family: lf, weight: LW, size: clamp((narrow ? 0.115 : 0.128) * H, 34, 150), maxW: big, minScale: 0.7, leading: 1.2 });
+  const sig = layoutText(fill(c.signature, v), { family: lf, weight: LW, size: clamp((narrow ? 0.13 : 0.17) * H, 36, 180), maxW: big, leading: 1.12 });
+  const ledH = Math.max(title.height, sig.height), ledW = Math.max(title.width, sig.width);
   const long = Math.max(...card.message.split('\n').map((l) => textWidth(l, `600 100px ${bf}`))) / 100;
-  let ms = Math.max(16, Math.min(clamp(0.03 * H, 16, 34), (wide - 34) / long)); ui.message.style.fontSize = px(ms);
+  let ms = Math.max(16, Math.min(clamp(0.034 * H, 16, 38), (wide - 34) / long)); ui.message.style.fontSize = px(ms);
   if (ui.message.offsetHeight > H * 0.16 && ms <= 16) { ms = 14; ui.message.style.fontSize = '14px'; }
-  ui.message.style.maxWidth = 'none'; ui.signOff.style.fontSize = px(clamp(0.024 * H, 14, 26));
-  let y = Math.max(0.065 * H - title.height / 2, safeT + 8); ui.title.style.top = px(y); led(ui.title, 'title', title, y + title.height / 2, ledTitle);
-  y += title.height; const y0 = y, gap = Math.max(2, 0.004 * H);
+  ui.message.style.maxWidth = 'none'; ui.signOff.style.fontSize = px(clamp(0.026 * H, 14, 28));
+  const y0 = Math.max(0.045 * H, safeT + (W < 600 && (audio.available || preview) ? 58 : 8)), gap = Math.max(2, 0.006 * H); let y = y0;
   ui.greetScroll.style.top = px(y);
-  const place = (el, centre) => { if (el.hidden) return; const h = el.offsetHeight, t = Math.max(y + gap, centre * H - h / 2); el.style.marginTop = px(t - y); y = t + h; };
-  place(ui.message, 0.12); place(ui.signOff, 0.16);
-  const maxText = Math.max(72, H * (W < H ? 0.4 : 0.34) - title.height), over = y - y0 > maxText;
+  for (const el of [ui.message, ui.signOff]) { if (el.hidden) continue; const m = y > y0 ? gap : 0; el.style.marginTop = px(m); y += m + el.offsetHeight; }
+  const maxText = Math.max(72, H * (narrow ? 0.42 : 0.38) - ledH), over = y - y0 > maxText;
   ui.greetScroll.classList.toggle('scroll', over); ui.greetScroll.style.height = over ? px(maxText) : ''; if (over) { y = y0 + maxText; ui.greetScroll.tabIndex = 0; } else { ui.greetScroll.removeAttribute('tabindex'); ui.greetScroll.scrollTop = 0; }
-
-  const sig = layoutText(fill(c.signature, v), { family: lf, weight: LW, size: clamp(0.115 * H, 34, 140), maxW: Math.min(wide, W * 0.86), leading: 1.12 });
-  const sy = Math.max(y + 0.008 * H + sig.height / 2, (card.signOff ? 0.29 : 0.26) * H);
-  ui.signature.textContent = sig.lines.join('\n'); Object.assign(ui.signature.style, { fontSize: px(sig.size), top: px(sy) }); led(ui.signature, 'name', sig, sy, ledName); drones.arrange();
+  const sy = Math.max(y + 0.014 * H + ledH / 2, (y + 0.37 * H) / 2);
+  for (const [el, key, L, color] of [[ui.title, 'title', title, ledTitle], [ui.signature, 'name', sig, ledName]]) { el.textContent = L.lines.join('\n'); Object.assign(el.style, { fontSize: px(L.size), top: px(sy) }); led(el, key, L, sy, color); }
+  drones.arrange();
 
   const wasHidden = ui.panel.hidden; ui.panel.hidden = false; const panelH = showPanel() ? ui.panel.offsetHeight : 0; ui.panel.hidden = wasHidden;
-  const pct = (n) => (n / H) * 100, sigBottom = pct(sy + sig.height / 2), textHalf = Math.max(title.width, sig.width, Math.min(wide, long * ms)) / 2, sigLeft = 50 - (sig.width / 2 / W) * 100, narrow = W < H;
+  const pct = (n) => (n / H) * 100, sigBottom = pct(sy + ledH / 2), textHalf = Math.max(ledW, Math.min(wide, long * ms)) / 2, sigLeft = 50 - (ledW / 2 / W) * 100;
   const rootY = panelH ? Math.min(85, 100 - pct(panelH) + 2) : 88, starY = Math.min(Math.max(41, sigBottom + 5.5), rootY - 16);
   geo = { W, H, panelH };
   const moonR = narrow ? 0 : 4.7 * (H / W) + 1.5;
@@ -189,7 +188,7 @@ function paint() {
     const f = clamp(0.045 * H, 26, 44), bob = reduced ? 0 : 5 * Math.sin(v.now * 0.005); ui.giftPointer.style.fontSize = f + 'px'; move(ui.giftPointer, b.x + b.w * 0.27, bottom - f * 1.1 + bob);
     ui.giftRings.style.setProperty('--r', clamp(b.w * 0.8, 90, 150) + 'px'); move(ui.giftRings, b.x + b.w * 0.27 + f * 0.5, bottom - f * 1.1);
   }
-  const g = tm.giftTap; ui.signature.style.opacity = G < 0 ? 0 : smooth(G, g.signature - 420, g.signature - 20);
+  const g = tm.giftTap; const share = G < 0 ? 0 : drones.titleShare(G, tm); ui.title.style.opacity = share; ui.signature.style.opacity = G < 0 ? 0 : (1 - share) * smooth(G, g.signature - 420, g.signature - 20);
   if (!ui.panel.hidden) { const k = reduced ? 1 : smooth(G, g.panel, g.panelReady); ui.panel.style.transform = k >= 1 ? 'none' : `translateY(${(1 - k) * (panelH + 4)}px)`; ui.panel.style.opacity = reduced ? smooth(G, g.panel, g.panelReady) : 1; }
 }
 function step(dt) {

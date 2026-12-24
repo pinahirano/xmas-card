@@ -50,7 +50,7 @@ button{cursor:pointer;background:none;border:0;touch-action:manipulation}
 [data-greet] #greeting{opacity:1;visibility:visible}
 #greetScroll{position:absolute;left:0;right:0;overflow:hidden}
 #greetScroll.scroll{overflow-y:auto;pointer-events:auto;overscroll-behavior:contain;-webkit-mask:linear-gradient(#000 calc(100% - 20px),#0000);mask:linear-gradient(#000 calc(100% - 20px),#0000);padding-bottom:18px}
-#title{position:absolute;left:0;right:0;line-height:1.2}
+#title{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);line-height:1.2}
 #message{font-weight:600;white-space:pre-line;line-height:1.4;padding:0 16px;overflow-wrap:anywhere;word-break:auto-phrase;line-break:strict;text-wrap:balance;text-shadow:0 1px 3px #000d,0 0 12px #001030}
 #signOff{line-height:1.4;padding:0 16px;overflow-wrap:anywhere;text-shadow:0 1px 3px #000d}
 #signature{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);text-align:center;line-height:1.12;pointer-events:none;opacity:0}

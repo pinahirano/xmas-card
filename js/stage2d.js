@@ -1,5 +1,5 @@
 // 3D描画を使えない環境向けの簡易描画。操作と演出の順序は本編と同じ。
-import { TREE, STAR_TOP, BOX, lerp, prog, smooth, clamp, rng, treeRadius, starIdle, starPath, project, solveShots, cameraPose } from './shots.js';
+import { TREE, STAR_TOP, BOX, lerp, prog, smooth, clamp, rng, treeRadius, starIdle, starPath, project, solveShots, cameraPose, meteor } from './shots.js';
 import { drawTag } from './lettering.js';
 
 export class Stage2D {
@@ -26,10 +26,13 @@ export class Stage2D {
     g.fillStyle = '#dbe9ff'; for (const [x, y, s] of this.stars) { g.globalAlpha = 0.3 + s * 0.6; g.fillRect(x * w, y * hz, 1 + s, 1 + s); } g.globalAlpha = 1;
     for (let i = 0; i < 3; i++) { const y = hz * (0.42 + i * 0.12) + Math.sin(now * 0.0002 + i) * 12, q = g.createLinearGradient(0, y - h * 0.22, 0, y); q.addColorStop(0, '#0000'); q.addColorStop(1, `rgba(60,225,70,${G > gt.frameSet ? 0.08 : 0.17})`); g.fillStyle = q; g.fillRect(0, y - h * 0.22, w, h * 0.22); }
     const m = [(this.final.moonX / 100) * w, (this.final.moonY / 100) * h]; const ma = S < 0 ? 0.25 : 1; glow(...m, h * 0.2, '#6f9fe8', 0.5 * ma); g.globalAlpha = ma; g.beginPath(); g.arc(...m, h * 0.045, 0, 7); g.fillStyle = '#eef4ff'; g.fill(); g.globalAlpha = 1;
+    const mt = this.reduced ? null : meteor(now);
+    if (mt) {
+      const at = (k) => [(lerp(mt.x0, mt.x1, k) * w) / 100, (lerp(mt.y0, mt.y1, k) * h) / 100], A = at(Math.max(0, mt.k - 0.55)), B = at(mt.k), q = g.createLinearGradient(...A, ...B), k = smooth(mt.k, 0, 0.12) * (1 - smooth(mt.k, 0.68, 1));
+      q.addColorStop(0, '#9fd0ff00'); q.addColorStop(1, '#ffffff'); g.globalAlpha = k; g.strokeStyle = q; g.lineWidth = 2; g.beginPath(); g.moveTo(...A); g.lineTo(...B); g.stroke(); g.globalAlpha = 1; glow(...B, 9, '#dff0ff', k);
+    }
     g.fillStyle = '#6d8fc9'; g.fillRect(0, hz, w, h); const sn = g.createLinearGradient(0, hz, 0, h); sn.addColorStop(0, '#24477f'); sn.addColorStop(1, '#8fb0e4'); g.fillStyle = sn; g.fillRect(0, hz, w, h);
     const r = rng(12); for (let i = 0; i < 46; i++) { const x = (r() - 0.5) * 90, z = -18 - r() * 40, s = 5 + r() * 5; if (Math.abs(x) < 3) continue; poly([P(x - s * 0.28, 0, z), P(x, s, z), P(x + s * 0.28, 0, z)], '#0d2a4d'); }
-    const hx = -clamp(12.6 * (this.asp / 1.465), 6.6, 13.5), H = (x, y) => P(hx + x, y, -13); poly([H(-2.3, 0), H(-2.3, 2.5), H(0, 4.6), H(2.3, 2.5), H(2.3, 0)], '#3a2418'); poly([H(-2.9, 2.2), H(0, 5), H(2.9, 2.2), H(2.7, 2), H(0, 4.5), H(-2.7, 2)], '#c3d6f5');
-    for (const x of [-1.6, 0.6]) { poly([H(x, 0.9), H(x, 2), H(x + 1, 2), H(x + 1, 0.9)], '#ffc060'); glow(...H(x + 0.5, 1.4), h * 0.06, '#ff9a40', 0.5); }
 
     const pos = S < 0 ? starIdle(now) : this.reduced ? (S < st.lift ? this.from : [0, STAR_TOP, 0]) : starPath(S, this.from, tm), sp = P(...pos), unit = Math.abs(P(0, 1, 0)[1] - P(0, 0, 0)[1]);
     const behind = S > st.lift && S < st.arrive - 100 && pos[2] < 0;

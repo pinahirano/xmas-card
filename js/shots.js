@@ -166,3 +166,14 @@ export function reducedVeil(v, tm) {
   const dip = (t, at) => (t < 0 ? 0 : clamp(1 - Math.abs(t - at) / 260));
   return Math.max(v.G < 0 ? Math.max(dip(v.S, tm.starTap.lift), dip(v.S, tm.starTap.pushToGift)) : 0, dip(v.G, tm.giftTap.firstLaunch));
 }
+
+/**
+ * 流れ星。約7〜11秒に1つ、時刻だけから決まる。流れていないときは null。
+ * x0,y0 → x1,y1 は画面の％。k は進み具合（0〜1）。
+ */
+export function meteor(now) {
+  const SLOT = 9000, id = Math.floor(now / SLOT), r = rng(id * 7919 + 17); r();
+  const at = 2200 + r() * 2000, life = 850 + r() * 450, k = (now - id * SLOT - at) / life; if (k < 0 || k > 1) return null;
+  const dir = r() < 0.5 ? -1 : 1, x0 = 50 - dir * (8 + r() * 36), y0 = 3 + r() * 12, len = 30 + r() * 16;
+  return { id, k, x0, y0, x1: x0 + dir * len, y1: y0 + 9 + r() * 9 };
+}

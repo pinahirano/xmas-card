@@ -1,4 +1,4 @@
-// 受け手が次の送り主になるための編集・共有画面。元のカードは書き換えない。
+// 受け手が次の贈り主になるための編集・共有画面。元のカードは書き換えない。
 import { TEXT_KEYS, checkText, fill, graphemes, normalizeText } from './config.js';
 import { cardUrl } from './share.js';
 

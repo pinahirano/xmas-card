@@ -69,6 +69,7 @@ export function validateConfig(c) {
     }
   }
   for (const k of ['displayFont', 'ledFont', 'ledTitle', 'ledName', 'bodyFont', 'gold', 'text', 'panel', 'button']) need(typeof c.style[k] === 'string', `style.${k} がありません`);
+  for (const k of ['hold', 'morph']) need(isNum(c.timingMs.droneShow?.[k]) && c.timingMs.droneShow[k] >= 300, `timingMs.droneShow.${k} は 300 以上の数値です`);
   for (const k of ['ledTitle', 'ledName']) need(/^#[0-9a-f]{6}$/i.test(c.style[k]), `style.${k} は #RRGGBB の形で指定してください`);
   for (const k of TEXT_KEYS) {
     const l = c.limits[k];

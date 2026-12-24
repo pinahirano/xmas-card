@@ -5,7 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { TREE, STAR_TOP, STAR_REST, BOX, FOV, clamp, lerp, prog, smooth, smoother, rng, treeRadius, orbit, starIdle, starPath, basis, unproject, solveShots, cameraPose } from './shots.js';
+import { TREE, STAR_TOP, STAR_REST, BOX, FOV, clamp, lerp, prog, smooth, smoother, rng, treeRadius, orbit, starIdle, starPath, basis, unproject, solveShots, cameraPose, meteor } from './shots.js';
 import { drawTag } from './lettering.js';
 
 const V3 = THREE.Vector3;
@@ -75,7 +75,7 @@ export class Stage3D {
     this.clock = { value: 0 };
     this.mouth = { x: 0, y: 0 }; this.star = { x: 0, y: 0, r: 0 }; this.gift = { x: 0, y: 0, w: 0, h: 0 };
     this.fws = []; this.onBurst = () => {};
-    this.ground = { uRing: { value: new THREE.Vector2(0, 0) }, uStarP: { value: new THREE.Vector4() }, uBoxP: { value: new THREE.Vector4(BOX.x, BOX.z, 0, 0) }, uCot: { value: new THREE.Vector4() }, uTree: { value: 0 }, uFw: { value: new THREE.Color(0, 0, 0) } };
+    this.ground = { uRing: { value: new THREE.Vector2(0, 0) }, uStarP: { value: new THREE.Vector4() }, uBoxP: { value: new THREE.Vector4(BOX.x, BOX.z, 0, 0) }, uTree: { value: 0 }, uFw: { value: new THREE.Color(0, 0, 0) } };
     this.build();
   }
 
@@ -138,6 +138,17 @@ export class Stage3D {
       m.frustumCulled = false; m.renderOrder = -9 + n * 0.1; scene.add(m); return m;
     });
 
+    // 流れ星: 頭が明るく尾へ細く消える帯。稜線や木の奥を通る
+    const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(12), 3)); mg.setAttribute('uv', new THREE.Float32BufferAttribute([0, -1, 0, 1, 1, -1, 1, 1], 2)); mg.setIndex([0, 1, 2, 2, 1, 3]);
+    this.meteor = new THREE.Mesh(mg, new THREE.ShaderMaterial({
+      ...additive, side: THREE.DoubleSide, fog: false, uniforms: { uA: { value: 0 }, uL: { value: 1 } },
+      vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: `varying vec2 v;uniform float uA,uL;void main(){float d=(1.-v.x)*uL-1.,y=v.y,t=clamp(1.-d/max(uL-1.,1.),0.,1.);
+        float w=.05+.13*t,tail=exp(-y*y/(w*w))*pow(t,1.6)*step(0.,d),head=exp(-(d*d+y*y)*38.)*2.6+exp(-(d*d+y*y)*7.)*.45*max(0.,1.-abs(d));
+        gl_FragColor=vec4((vec3(.66,.86,1.)*tail*1.9+vec3(1.,1.,.96)*head)*uA*(1.-smoothstep(.8,1.,abs(y))),1.);${OUT}}`,
+    }));
+    this.meteor.frustumCulled = false; this.meteor.renderOrder = -8.7; this.meteor.visible = false; this.meteorId = -1; scene.add(this.meteor);
+
     this.moon = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, fog: false, uniforms: { uDim: { value: 1 } },
       vertexShader: 'varying vec2 v;void main(){v=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -185,7 +196,7 @@ export class Stage3D {
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, ground, { uT: this.clock });
       s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
-      s.fragmentShader = `varying vec3 vW;uniform vec2 uRing;uniform vec4 uStarP,uBoxP,uCot;uniform float uTree,uT;uniform vec3 uFw;${NOISE}\n` + s.fragmentShader
+      s.fragmentShader = `varying vec3 vW;uniform vec2 uRing;uniform vec4 uStarP,uBoxP;uniform float uTree,uT;uniform vec3 uFw;${NOISE}\n` + s.fragmentShader
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=.86+.24*fbm(vW.xz*.7);')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           {float e=.06;float n0=fbm(vW.xz*2.4);vec3 b=vec3(fbm(vW.xz*2.4+vec2(e,0.))-n0,0.,fbm(vW.xz*2.4+vec2(0.,e))-n0);
@@ -196,7 +207,6 @@ export class Stage3D {
           totalEmissiveRadiance+=vec3(.2,1.,.3)*uStarP.z*n*exp(-dot(w-uStarP.xy,w-uStarP.xy)/1.5);
           totalEmissiveRadiance+=vec3(1.,.66,.26)*uBoxP.z*n/(1.+.55*pow(length(w-uBoxP.xy)+.001,2.2));
           totalEmissiveRadiance+=vec3(1.,.55,.2)*uTree*n*.17*exp(-R*R/62.);
-          vec2 c=(w-uCot.xy)*vec2(.42,.24);totalEmissiveRadiance+=vec3(1.,.5,.16)*uCot.z*n*exp(-dot(c,c))*step(-3.,w.y-uCot.y);
           totalEmissiveRadiance+=uFw*n*.12;
           vec2 gq=vW.xz*9.;float gl=step(.985,hash(floor(gq)))*smoothstep(.3,0.,length(fract(gq)-.5));
           totalEmissiveRadiance+=vec3(.7,.85,1.)*gl*(.5+.5*sin(uT*.002+hash(floor(gq)+2.)*40.))*.7*exp(-length(vViewPosition)*.07);}`);
@@ -216,12 +226,10 @@ export class Stage3D {
       c.translate(0, 0.5 + u * 3.2, 0); c.computeVertexNormals(); cones.push(c);
     }
     const spots = [];
-    this.cottageSpot = [-12.6, -13];
     for (let i = 0; i < 1500 && spots.length < 330; i++) {
       const a = rnd() * Math.PI * 2, r = 14 + Math.pow(rnd(), 0.75) * 80, x = Math.sin(a) * r, z = Math.cos(a) * r;
       if (z > -2 && Math.abs(x) < 13 + Math.max(0, z) * 0.25) continue;
       if (Math.hypot(x, z + 4) < 14) continue;
-      if (x < -3 && x > -19 && z > -19) continue;                                // 小屋の前は空ける
       if (spots.some((s) => Math.hypot(s[0] - x, s[1] - z) < 1.6)) continue;
       spots.push([x, z]);
     }
@@ -240,25 +248,6 @@ export class Stage3D {
       forest.setMatrixAt(i, m4); forest.setColorAt(i, col.setRGB(0.02 + rnd() * 0.015, 0.07 + rnd() * 0.04, 0.1 + rnd() * 0.04));
     });
     scene.add(forest);
-
-    // 三角屋根の小屋
-    const hut = new THREE.Group(); this.hut = hut;
-    const wood = new THREE.MeshStandardMaterial({ color: 0x3a2418, roughness: 0.95 }), roofM = new THREE.MeshStandardMaterial({ color: 0xa9c0e6, roughness: 0.9 });
-    const add = (geo, mat2, x, y, z, rz = 0) => { const m = new THREE.Mesh(geo, mat2); m.position.set(x, y, z); m.rotation.z = rz; hut.add(m); return m; };
-    add(new THREE.BoxGeometry(4.6, 2.5, 3.6), wood, 0, 1.25, 0);
-    const gable = new THREE.Shape([new THREE.Vector2(-2.3, 0), new THREE.Vector2(2.3, 0), new THREE.Vector2(0, 2.1)]);
-    add(new THREE.ExtrudeGeometry(gable, { depth: 3.6, bevelEnabled: false }), wood, 0, 2.5, -1.8);
-    const L = Math.hypot(2.3, 2.1) + 0.65, ang = Math.atan2(2.1, 2.3);
-    for (const s of [-1, 1]) add(new THREE.BoxGeometry(L, 0.3, 4.5), roofM, s * (1.15 + 0.16), 3.55 - 0.02, 0, -s * ang);
-    add(new THREE.BoxGeometry(0.6, 1.5, 0.6), wood, 1.2, 4.4, -0.6); add(new THREE.BoxGeometry(0.75, 0.2, 0.75), roofM, 1.2, 5.2, -0.6);
-    const win = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 0.98, 0.32) }), bar = new THREE.MeshStandardMaterial({ color: 0x25160e });
-    for (const x of [-1.15, 1.15]) {
-      add(new THREE.BoxGeometry(1.05, 1.1, 0.06), win, x, 1.45, 1.82);
-      add(new THREE.BoxGeometry(0.08, 1.15, 0.1), bar, x, 1.45, 1.84); add(new THREE.BoxGeometry(1.1, 0.08, 0.1), bar, x, 1.45, 1.84);
-      add(new THREE.BoxGeometry(1.3, 0.13, 0.22), roofM, x, 0.86, 1.9);
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: new THREE.Color(1, 0.5, 0.17).multiplyScalar(0.65), ...additive })); s.scale.setScalar(5); s.position.set(x, 1.45, 2.2); hut.add(s);
-    }
-    scene.add(hut);
   }
 
   buildTree() {
@@ -543,9 +532,6 @@ export class Stage3D {
     const r = 430 * Math.tan((FOV * Math.PI) / 360) * 2 * 0.047 * clamp(aspect / 0.9, 0.72, 1);
     this.moon.scale.setScalar(r); this.moonGlow.position.set(...moonAt); this.moonGlow.scale.setScalar(r * 9);
     this.moonLight.position.set(...moonAt).normalize().multiplyScalar(38); this.moonLight.position.y = clamp(this.moonLight.position.y, 17, 26); this.moonLight.target.position.set(0, 3, 1);
-    const hx = -clamp(12.6 * (aspect / 1.465), 6.6, 13.5), hz = aspect < 1 ? -17 : -13;
-    this.hut.position.set(hx, groundY(hx, hz) - 0.15, hz); this.hut.rotation.y = 0.28;
-    this.ground.uCot.value.set(hx + 1.2, hz + 4, 0.75, 0);
     this.renderer.shadowMap.needsUpdate = true;
     this.applyTier();
   }
@@ -605,6 +591,7 @@ export class Stage3D {
     this.snowC.value.set(b.pos[0] + b.f[0] * 21, Math.max(b.pos[1] + 4, 9), b.pos[2] + b.f[2] * 21);
 
     this.updateStar(v, pose); this.updateGift(v, pose); this.updateFireworks(v);
+    this.updateMeteor(now, pose, b);
 
     const lit = S < 0 ? 0 : prog(S, st.lift, st.arrive);
     this.bulbS.value = S < 0 ? -1 : Math.min(S, 1e5);
@@ -685,6 +672,18 @@ export class Stage3D {
     for (const x of [-0.8, 0.8]) for (const y of [0, 1.65]) for (const z of [-0.6, 0.62]) { this.giftGroup.localToWorld(q.set(x, y, z)); const s = this.toScreen(q); x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y); }
     this.gift = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
     this.mouth = this.toScreen(gl.position);
+  }
+
+  updateMeteor(now, pose, b) {
+    const m = this.reduced ? null : meteor(now), o = this.meteor; o.visible = !!m; if (!m) return;
+    const D = 420, aspect = this.w / this.h;
+    // 流れ始めの視点で通り道を空に固定し、その後カメラが動いても空に残す
+    if (this.meteorId !== m.id) { this.meteorId = m.id; this.meteorPath = [new V3(...unproject(pose, aspect, m.x0, m.y0, D)), new V3(...unproject(pose, aspect, m.x1, m.y1, D))]; }
+    const [A, B] = this.meteorPath, e = 1 - Math.pow(1 - m.k, 1.35), head = A.clone().lerp(B, e), tail = A.clone().lerp(B, Math.max(0, e - 0.62 * smooth(m.k, 0, 0.5)));
+    const side = B.clone().sub(A).cross(new V3(...b.f)).normalize().multiplyScalar(D * 0.009), q = o.geometry.attributes.position;
+    [[tail, -1], [tail, 1], [head, -1], [head, 1]].forEach(([p, s], i) => q.setXYZ(i, p.x + side.x * s, p.y + side.y * s, p.z + side.z * s)); q.needsUpdate = true;
+    o.material.uniforms.uL.value = Math.max(2, head.distanceTo(tail) / (D * 0.009));
+    o.material.uniforms.uA.value = smooth(m.k, 0, 0.12) * (1 - smooth(m.k, 0.68, 1));
   }
 
   updateFireworks(v) {
