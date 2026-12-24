@@ -1,0 +1,135 @@
+// 自動生成。直接編集せず、tools/build-default.mjs で作り直してください。
+export default {
+  "version": 1,
+  "locale": "ja",
+  "card": {
+    "sender": "from Pina",
+    "title": "メリークリスマス！",
+    "message": "いつも光と幸せに包まれますように！",
+    "signOff": "心をこめて、",
+    "musicId": "silent"
+  },
+  "copy": {
+    "ja": {
+      "localeName": "日本語",
+      "pageTitle": "{sender}さんからのクリスマスカード",
+      "loading": "🎄",
+      "loadingLabel": "カードを準備しています",
+      "introName": "{sender}",
+      "introLine": "さんからクリスマスのサプライズが届きました 🎄",
+      "giftLabel": "送り主：",
+      "giftName": "{sender}",
+      "signature": "{sender}",
+      "starHint": "星をタップ ✨",
+      "giftHint": "プレゼントをタップ 🎁",
+      "giftPointer": "👆",
+      "starAction": "星を飾ってツリーを点灯する",
+      "giftAction": "緑色のプレゼントを開ける",
+      "language": "言語を選ぶ",
+      "audioOn": "音楽を再生する",
+      "audioOff": "音楽を消す",
+      "audioUnavailable": "音声を再生できないため、映像のみで続けます。",
+      "createPrompt": "💙 あなたの名前で送りましょう",
+      "arrows": "👇👇👇👇",
+      "senderLabel": "送り主のお名前",
+      "senderPlaceholder": "👉 お名前を入力してください",
+      "createButton": "👉 作る",
+      "editorHeading": "あなたのカード",
+      "titleLabel": "見出し",
+      "messageLabel": "メッセージ",
+      "signOffLabel": "結びの言葉",
+      "musicLabel": "音楽",
+      "preview": "プレビュー",
+      "back": "戻る",
+      "share": "共有する",
+      "copyLink": "リンクをコピー",
+      "copied": "リンクをコピーしました。",
+      "manualCopy": "リンクを選択してコピーしてください。",
+      "shareTitle": "{sender}さんからのカード",
+      "shareNotice": "リンクを知っている人には、名前とメッセージが見えます。",
+      "required": "{field}を入力してください。",
+      "tooLong": "{field}は{max}文字以内にしてください。",
+      "lineLimit": "{field}は{max}行以内にしてください。",
+      "invalidLink": "カードの情報を読み取れないため、標準のカードを表示します。"
+    }
+  },
+  "audio": {
+    "enabled": true,
+    "startOn": "starTap",
+    "volume": 0.45,
+    "loop": true,
+    "fadeInMs": 700,
+    "fadeOutMs": 450,
+    "tracks": [
+      {
+        "id": "silent",
+        "label": {
+          "ja": "音楽なし"
+        },
+        "src": null,
+        "startSec": 0
+      }
+    ],
+    "effects": {
+      "starTap": null,
+      "starCrown": null,
+      "giftTap": null,
+      "signature": null,
+      "firework": null
+    }
+  },
+  "timingMs": {
+    "scene": {
+      "intro": 1600,
+      "closeUp": 5000
+    },
+    "starTap": {
+      "lift": 500,
+      "arrive": 4100,
+      "crown": 4700,
+      "pushToGift": 6700,
+      "giftReady": 9200
+    },
+    "giftTap": {
+      "firstLaunch": 1200,
+      "firstBurst": 2100,
+      "beamOff": 2650,
+      "frameSet": 3250,
+      "signature": 3800,
+      "greeting": 4000,
+      "panel": 5650,
+      "panelReady": 6250
+    }
+  },
+  "style": {
+    "displayFont": "'Hiragino Mincho ProN', 'Yu Mincho', serif",
+    "bodyFont": "'Hiragino Sans', 'Yu Gothic', sans-serif",
+    "gold": "#FFD369",
+    "text": "#FFFFFF",
+    "panel": "#070F1F",
+    "button": "#10733B"
+  },
+  "limits": {
+    "sender": {
+      "maxChars": 24,
+      "maxLines": 1
+    },
+    "title": {
+      "maxChars": 32,
+      "maxLines": 2
+    },
+    "message": {
+      "maxChars": 96,
+      "maxLines": 3
+    },
+    "signOff": {
+      "maxChars": 24,
+      "maxLines": 1
+    }
+  },
+  "sharing": {
+    "enabled": true,
+    "allowTextEdit": true,
+    "allowMusicChoice": true
+  }
+};

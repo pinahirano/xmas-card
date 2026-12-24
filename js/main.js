@@ -1,0 +1,280 @@
+// 全体の進行。時計を1つだけ持ち、状態と経過ミリ秒からすべての見た目を決める。
+import { loadConfig, fill } from './config.js';
+import { readCard } from './share.js';
+import { CardAudio } from './audio.js';
+import { Editor, errorText, guardIme } from './editor.js';
+import { layoutText, drawSignature, textWidth } from './lettering.js';
+import { clamp, smooth, reducedVeil } from './shots.js';
+
+const $ = (id) => document.getElementById(id);
+const query = new URLSearchParams(location.search);
+const ui = Object.fromEntries(['app', 'stage', 'intro', 'introName', 'introLine', 'starHit', 'giftHit', 'starHint', 'giftHint', 'giftPointer', 'giftRings', 'greetScroll', 'title', 'message', 'signOff', 'signature', 'signatureText', 'audioBtn', 'langBtn', 'langMenu', 'previewBack', 'panel', 'createPrompt', 'arrows', 'newSender', 'createBtn', 'newSenderErr', 'veil', 'loading', 'toast'].map((id) => [id, $(id)]));
+
+const config = await loadConfig();
+const tm = config.timingMs;
+const reducedQuery = matchMedia('(prefers-reduced-motion: reduce)');
+const reduced = reducedQuery.matches;
+
+for (const [k, v] of Object.entries({ gold: config.style.gold, text: config.style.text, panel: config.style.panel, button: config.style.button, display: config.style.displayFont, body: config.style.bodyFont })) document.documentElement.style.setProperty('--' + k, v);
+
+let locale = config.locale, card = config.card, received = null, preview = false, draft = null;
+const copy = () => config.copy[locale];
+
+/* ---------- 時計と状態 ---------- */
+const clock = { now: 0, t0: -1, s0: -1, g0: -1, tapT: 0, waitAt: 0 };
+let state = 'LOAD', fired = new Set(), stage = null, manual = false, last = 0, usedKeyboard = false, geo = null;
+const cues = [
+  ['S', () => 0, () => audio.cue('starTap')],
+  ['S', () => tm.starTap.crown, () => audio.cue('starCrown')],
+  ['G', () => 0, () => audio.cue('giftTap')],
+  ['G', () => tm.giftTap.signature, () => { audio.cue('signature'); ui.signatureText.hidden = false; }],
+  ['G', () => tm.giftTap.greeting, () => { document.body.dataset.greet = ''; }],
+  ['G', () => tm.giftTap.panel, () => { if (showPanel()) { ui.panel.hidden = false; ui.panel.inert = true; } }],
+  ['G', () => tm.giftTap.panelReady, () => { ui.panel.inert = false; }],
+];
+const audio = new CardAudio(config.audio, { onChange: paintAudio, onUnavailable: () => toast(copy().audioUnavailable) });
+const showPanel = () => config.sharing.enabled && !preview;
+
+function view() {
+  const at = (z) => (z < 0 ? -1 : clock.now - z);
+  return { now: clock.now, T: clock.t0 < 0 ? 0 : clock.now - clock.t0, S: at(clock.s0), G: at(clock.g0), tapT: clock.tapT, waitAt: clock.waitAt, state, reduced };
+}
+function stateAt({ T, S, G }) {
+  if (clock.t0 < 0) return 'LOAD';
+  if (S < 0) return T < tm.scene.intro ? 'INTRO' : 'WAIT_STAR';
+  if (G < 0) return S < tm.starTap.arrive ? 'STAR_FLIGHT' : S < tm.starTap.pushToGift ? 'CROWN' : S < tm.starTap.giftReady ? 'GIFT_FOCUS' : 'WAIT_GIFT';
+  return G < tm.giftTap.signature ? 'OPEN' : G < tm.giftTap.panelReady ? 'GREETING' : 'FINAL';
+}
+function setState(next) {
+  if (next === state) return;
+  const prev = state; state = next; document.body.dataset.state = next;
+  if (next === 'WAIT_STAR' || next === 'WAIT_GIFT') clock.waitAt = clock.now;
+  const star = next === 'WAIT_STAR', gift = next === 'WAIT_GIFT';
+  if (!star) closeLang();
+  ui.starHit.hidden = !star; ui.giftHit.hidden = !gift; ui.giftPointer.hidden = !gift;
+  hint(ui.starHint, star, prev === 'WAIT_STAR'); hint(ui.giftHint, gift, prev === 'WAIT_GIFT');
+  if (gift && usedKeyboard && !ui.app.inert) ui.giftHit.focus({ preventScroll: true });
+}
+function hint(el, on, leaving) {
+  clearTimeout(el.timer); el.classList.toggle('out', !on);
+  if (on) el.hidden = false; else if (leaving) el.timer = setTimeout(() => { el.hidden = true; }, 600); else el.hidden = true;
+}
+
+function tapStar() {
+  if (state !== 'WAIT_STAR') return;                 // 判定したその場で状態を変え、2回目以降を受け付けない
+  clock.tapT = clock.now - clock.t0; stage.starTapped(view()); clock.s0 = clock.now;
+  audio.unlock(); setState('STAR_FLIGHT'); runCues();
+}
+function tapGift() {
+  if (state !== 'WAIT_GIFT') return;
+  clock.g0 = clock.now; audio.unlock(); setState('OPEN'); runCues();
+}
+for (const el of [ui.starHit, ui.starHint]) el.addEventListener('click', tapStar);
+for (const el of [ui.giftHit, ui.giftHint]) el.addEventListener('click', tapGift);
+addEventListener('keydown', () => { usedKeyboard = true; }, true);
+addEventListener('pointerdown', (e) => { usedKeyboard = false; if (!e.target.closest?.('#lang')) closeLang(); }, true);
+
+function runCues() {
+  const v = view();
+  cues.forEach(([axis, at, run], i) => { if (!fired.has(i) && v[axis] >= at()) { fired.add(i); run(); } });
+}
+
+/* ---------- カードを開く ---------- */
+function open(next, { asPreview = false, final = false } = {}) {
+  card = next; preview = asPreview;
+  Object.assign(clock, { t0: clock.now, s0: -1, g0: -1, tapT: 0 });
+  fired = new Set(); state = ''; delete document.body.dataset.greet;
+  ui.panel.hidden = true; ui.signatureText.hidden = true; ui.previewBack.hidden = !preview; ui.newSenderErr.textContent = '';
+  stage.reset(); audio.open(card.musicId); applyText(); layout();
+  if (final) {
+    // 編集画面から元のカードの完成画面へ戻る。途中の合図と音は繰り返さない。
+    clock.now += 9e4; stage.starTapped(view()); clock.s0 = clock.now - 6e4; clock.g0 = clock.now - tm.giftTap.panelReady - 3e3;
+    const cue = audio.cue; audio.cue = () => {}; runCues(); audio.cue = cue;
+    if (audio.ctx) audio.startMusic();
+  }
+  setState(stateAt(view())); paint();
+}
+
+/* ---------- 文字 ---------- */
+function applyText() {
+  const c = copy(), v = { sender: card.sender }, set = (el, t) => { el.textContent = t; };
+  document.documentElement.lang = locale; document.title = fill(c.pageTitle, v);
+  set(ui.introLine, fill(c.introLine, v)); set(ui.starHint, c.starHint); set(ui.giftHint, c.giftHint); set(ui.giftPointer, c.giftPointer);
+  ui.starHit.setAttribute('aria-label', c.starAction); ui.giftHit.setAttribute('aria-label', c.giftAction);
+  set(ui.message, card.message); set(ui.signOff, card.signOff); ui.signOff.hidden = !card.signOff; set(ui.signatureText, fill(c.signature, v));
+  set(ui.createPrompt, c.createPrompt); set(ui.arrows, c.arrows); set(ui.createBtn, c.createButton); set(ui.previewBack, c.back);
+  ui.newSender.placeholder = c.senderPlaceholder; ui.newSender.setAttribute('aria-label', c.senderLabel);
+  const many = Object.keys(config.copy).length > 1; ui.langBtn.disabled = !many;
+  if (many) { ui.langBtn.setAttribute('aria-label', c.language); ui.langBtn.removeAttribute('aria-hidden'); } else ui.langBtn.setAttribute('aria-hidden', 'true');
+  ui.langMenu.replaceChildren(...Object.entries(config.copy).map(([id, d]) => {
+    const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = d.localeName; b.lang = id; b.setAttribute('aria-current', String(id === locale));
+    b.addEventListener('click', () => { locale = id; closeLang(); applyText(); layout(); ui.langBtn.focus(); }); li.append(b); return li;
+  }));
+  stage.setTag(fill(c.giftLabel, v), fill(c.giftName, v), config.style); paintAudio();
+}
+function closeLang() { ui.langMenu.hidden = true; ui.langBtn.setAttribute('aria-expanded', 'false'); }
+ui.langBtn.addEventListener('click', () => { const o = ui.langMenu.hidden; ui.langMenu.hidden = !o; ui.langBtn.setAttribute('aria-expanded', String(o)); });
+
+/* ---------- 配置 ---------- */
+const probe = document.createElement('div');
+probe.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+document.body.append(probe);
+
+function layout() {
+  const W = ui.app.clientWidth, H = ui.app.clientHeight, cs = getComputedStyle(probe), safeT = parseFloat(cs.paddingTop) || 0, safeX = Math.max(parseFloat(cs.paddingLeft) || 0, parseFloat(cs.paddingRight) || 0);
+  const { displayFont: df, bodyFont: bf } = config.style, v = { sender: card.sender }, c = copy(), px = (n) => n + 'px';
+  const wide = W - 2 * (safeX + 18), clear = W - 2 * (safeX + 62);            // clear: 右上のボタンを避けた幅
+
+  // 到着画面
+  const name = layoutText(fill(c.introName, v), { family: df, size: 0.11 * H, maxW: W < 600 ? wide : Math.min(clear, W * 0.86) });
+  const top = Math.max(0.11 * H, safeT + (W < 600 ? 58 : 8) + name.height / 2);
+  ui.introName.textContent = name.lines.join('\n'); Object.assign(ui.introName.style, { fontSize: px(name.size), top: px(top) });
+  const line = clamp(0.034 * H, 16, 32); ui.introLine.style.fontSize = px(line);
+  ui.introLine.style.top = px(Math.max(0.2 * H, top + name.height / 2 + H * 0.012 + ui.introLine.offsetHeight / 2));
+
+  // 完成画面。先に文字の領域を確保し、残りに木を収める。
+  const title = layoutText(card.title, { family: df, size: clamp(0.06 * H, 22, 64), maxW: Math.min(audio.available || preview ? clear : wide, W * 0.9), leading: 1.2 });
+  ui.title.textContent = title.lines.join('\n'); ui.title.style.fontSize = px(title.size);
+  const long = Math.max(...card.message.split('\n').map((l) => textWidth(l, `600 100px ${bf}`))) / 100;
+  let ms = Math.max(16, Math.min(clamp(0.03 * H, 16, 34), (wide - 34) / long)); ui.message.style.fontSize = px(ms);
+  if (ui.message.offsetHeight > H * 0.16 && ms <= 16) { ms = 14; ui.message.style.fontSize = '14px'; }
+  ui.message.style.maxWidth = 'none'; ui.signOff.style.fontSize = px(clamp(0.024 * H, 14, 26));
+  let y = Math.max(0.06 * H - title.height / 2, safeT + 8); const y0 = y, gap = Math.max(2, 0.004 * H);
+  ui.greetScroll.style.top = px(y); y += title.height;
+  const place = (el, centre) => { if (el.hidden) return; const h = el.offsetHeight, t = Math.max(y + gap, centre * H - h / 2); el.style.marginTop = px(t - y); y = t + h; };
+  place(ui.message, 0.12); place(ui.signOff, 0.16);
+  const maxText = H * (W < H ? 0.4 : 0.34), over = y - y0 > maxText;
+  ui.greetScroll.classList.toggle('scroll', over); ui.greetScroll.style.height = over ? px(maxText) : ''; if (over) { y = y0 + maxText; ui.greetScroll.tabIndex = 0; } else { ui.greetScroll.removeAttribute('tabindex'); ui.greetScroll.scrollTop = 0; }
+
+  const sig = layoutText(fill(c.signature, v), { family: df, size: clamp(0.1 * H, 30, 130), maxW: Math.min(wide, W * 0.86), leading: 1.12 });
+  const sy = Math.max(y + 0.008 * H + sig.height / 2, (card.signOff ? 0.29 : 0.26) * H), dpr = Math.min(devicePixelRatio || 1, 2);
+  const mask = drawSignature(ui.signature, sig, W / 2, sy, dpr, config.style.gold);
+
+  const wasHidden = ui.panel.hidden; ui.panel.hidden = false; const panelH = showPanel() ? ui.panel.offsetHeight : 0; ui.panel.hidden = wasHidden;
+  const pct = (n) => (n / H) * 100, sigBottom = pct(sy + sig.height / 2), textHalf = Math.max(title.width, sig.width, Math.min(wide, long * ms)) / 2, sigLeft = 50 - (sig.width / 2 / W) * 100, narrow = W < H;
+  const rootY = panelH ? Math.min(85, 100 - pct(panelH) + 2) : 88, starY = Math.min(Math.max(41, sigBottom + 5.5), rootY - 16);
+  geo = { W, H, panelH };
+  const moonR = narrow ? 0 : 4.7 * (H / W) + 1.5;
+  stage.resize(W, H, devicePixelRatio || 1, { starY, rootY, sigBottom, sigLeft, moonX: narrow ? 17 : clamp(Math.min(33, 50 - (textHalf / W) * 100 - moonR), 9, 33), moonY: narrow ? sigBottom + 7 : 19 });
+  stage.setSignature(mask.points, mask.size);
+}
+let pending = 0;
+const relayout = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(() => { if (stage && geo && (ui.app.clientWidth !== geo.W || ui.app.clientHeight !== geo.H)) { layout(); paint(); } }); };
+addEventListener('resize', relayout); addEventListener('orientationchange', relayout);
+visualViewport?.addEventListener('resize', keyboard); visualViewport?.addEventListener('scroll', keyboard);
+function keyboard() {
+  const vv = visualViewport, kb = Math.max(0, innerHeight - vv.height - vv.offsetTop), zoomed = vv.scale > 1.05;
+  document.documentElement.style.setProperty('--kb', zoomed || kb < 60 ? '0px' : kb + 'px');
+  document.documentElement.style.setProperty('--vvh', zoomed || kb < 60 ? '100%' : vv.height + 'px');
+  if (!zoomed) scrollTo(0, 0);
+}
+
+/* ---------- 描画 ---------- */
+const move = (el, x, y) => { el.style.transform = `translate(${x}px,${y}px)`; };
+function paint() {
+  const v = view(); stage.render(v);
+  const { T, S, G } = v, { W, H, panelH } = geo;
+  ui.veil.style.opacity = Math.max(clock.t0 < 0 ? 1 : 1 - smooth(T, 0, 600), reducedVeil(v, tm));
+  if (state === 'WAIT_STAR') {
+    const { x, y, r } = stage.star, d = Math.max(60, r * 2.5); Object.assign(ui.starHit.style, { width: d + 'px', height: d + 'px' }); move(ui.starHit, x - d / 2, y - d / 2);
+    ui.starHint.style.fontSize = clamp(0.026 * H, 17, 25) + 'px'; const w = ui.starHint.offsetWidth; move(ui.starHint, clamp(x - w / 2, 6, W - w - 6), Math.min(y + Math.max(r * 1.15, 0.05 * H), H - 50));
+  }
+  if (state === 'WAIT_GIFT') {
+    const b = stage.gift, w = Math.max(48, b.w * 1.04), h = Math.max(48, b.h), bottom = b.y + b.h / 2; Object.assign(ui.giftHit.style, { width: w + 'px', height: h + 'px' }); move(ui.giftHit, b.x - w / 2, b.y - h / 2);
+    ui.giftHint.style.fontSize = clamp(0.026 * H, 17, 25) + 'px'; const hw = ui.giftHint.offsetWidth; move(ui.giftHint, clamp(b.x - hw / 2, 6, W - hw - 6), Math.min(bottom + H * 0.012, H - 50));
+    const f = clamp(0.045 * H, 26, 44), bob = reduced ? 0 : 5 * Math.sin(v.now * 0.005); ui.giftPointer.style.fontSize = f + 'px'; move(ui.giftPointer, b.x + b.w * 0.27, bottom - f * 1.1 + bob);
+    ui.giftRings.style.setProperty('--r', clamp(b.w * 0.8, 90, 150) + 'px'); move(ui.giftRings, b.x + b.w * 0.27 + f * 0.5, bottom - f * 1.1);
+  }
+  const g = tm.giftTap; ui.signature.style.opacity = G < 0 ? 0 : smooth(G, g.signature - 420, g.signature - 20);
+  if (!ui.panel.hidden) { const k = reduced ? 1 : smooth(G, g.panel, g.panelReady); ui.panel.style.transform = k >= 1 ? 'none' : `translateY(${(1 - k) * (panelH + 4)}px)`; ui.panel.style.opacity = reduced ? smooth(G, g.panel, g.panelReady) : 1; }
+}
+function step(dt) {
+  clock.now += dt;
+  const next = stateAt(view()); setState(next); runCues(); paint();
+}
+const slow = { t: [], sum: 0, good: 0, raised: 0 };
+function tune(dt) {
+  slow.t.push(dt); slow.sum += dt;
+  if (slow.t.length < 60 && !(slow.sum > 1500 && slow.t.length >= 5)) return;
+  const m = slow.t.sort((a, b) => a - b)[slow.t.length >> 1]; slow.t = []; slow.sum = 0;
+  if (m > 27) { slow.good = 0; stage.lower(); return; }
+  // 一時的な遅さだった場合は、十分に余裕が続いてから元の画質へ戻す（行き来を繰り返さないよう3段まで）
+  slow.good = m < 18 ? slow.good + 1 : 0;
+  if (slow.good >= 4 && slow.raised < 3 && stage.raise()) { slow.good = 0; slow.raised++; }
+}
+function frame(ts) {
+  requestAnimationFrame(frame);
+  if (manual || !stage || clock.t0 < 0) { last = ts; return; }
+  const dt = ts - last; last = ts;
+  if (dt <= 0) return;
+  step(Math.min(dt, 250));                              // 遅い端末でも場面を飛ばさない
+  // 描画が間に合わない端末では、背景の装飾から段階的に軽くする
+  if (!query.has('quality')) tune(dt);
+}
+document.addEventListener('visibilitychange', () => { audio.setHidden(document.hidden); last = performance.now(); slow.t = []; slow.sum = 0; });
+
+/* ---------- 音声・通知 ---------- */
+function paintAudio() {
+  const c = copy(); ui.audioBtn.hidden = !audio.available; ui.audioBtn.setAttribute('aria-pressed', String(audio.on)); ui.audioBtn.setAttribute('aria-label', audio.on ? c.audioOff : c.audioOn);
+}
+ui.audioBtn.addEventListener('click', () => audio.toggle());
+function toast(text) { ui.toast.textContent = text; ui.toast.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => ui.toast.classList.remove('show'), 5000); }
+
+/* ---------- 作成と編集 ---------- */
+let previewed = false;
+const editor = new Editor(config, {
+  copy, locale: () => locale,
+  onPreview: (d) => { draft = d; previewed = true; editor.hide(); ui.app.inert = false; open(draft, { asPreview: true }); ui.previewBack.focus({ preventScroll: true }); usedKeyboard = false; },
+  onClose: () => { editor.hide(); ui.app.inert = false; if (previewed) { previewed = false; open(received, { final: true }); } ui.newSender.focus({ preventScroll: true }); },
+});
+guardIme(ui.newSender);
+ui.newSender.addEventListener('input', () => { ui.newSenderErr.textContent = ''; ui.newSender.removeAttribute('aria-invalid'); });
+ui.panel.addEventListener('submit', (e) => {
+  e.preventDefault(); if (state !== 'FINAL') return;
+  const msg = errorText('sender', ui.newSender.value, config, copy()); ui.newSenderErr.textContent = msg;
+  if (msg) { ui.newSender.setAttribute('aria-invalid', 'true'); ui.newSender.focus(); return; }
+  previewed = false; editor.load({ ...received, sender: ui.newSender.value.trim() }); ui.app.inert = true; editor.show();
+});
+ui.previewBack.addEventListener('click', () => { audio.stop(); ui.app.inert = true; editor.show(); });
+
+/* ---------- 起動 ---------- */
+function receive() {
+  const r = readCard(location.hash, config);
+  if (r?.card) locale = r.locale;
+  received = r?.card ?? config.card;
+  return r?.error;
+}
+async function createStage() {
+  const force2d = query.has('simple');
+  if (!force2d) {
+    try {
+      const { Stage3D } = await import('./stage3d.js');
+      return new Stage3D(ui.stage, config, { reduced, tier: clamp(parseInt(query.get('quality') ?? '0', 10) || 0, 0, 3) });
+    } catch (e) { console.warn('3D描画を使えないため、簡易描画に切り替えます。', e.message); }
+  }
+  return simpleStage();
+}
+async function simpleStage() {
+  const c = ui.stage.cloneNode(); ui.stage.replaceWith(c); ui.stage = c;
+  const { Stage2D } = await import('./stage2d.js'); return new Stage2D(c, config, { reduced });
+}
+const wire = () => { stage.onBurst = () => audio.effect('firework'); };
+
+{
+  const [mark, label] = ui.loading.children; mark.textContent = copy().loading; label.textContent = copy().loadingLabel;
+  const bad = receive();
+  await new Promise((r) => setTimeout(r, 30));          // 読み込み表示を先に描かせる
+  stage = await createStage(); wire(); card = received;
+  await Promise.race([document.fonts?.ready, new Promise((r) => setTimeout(r, 1500))]);
+  audio.open(card.musicId); applyText(); layout(); await stage.prepare(); stage.reset(); stage.render(view());
+  ui.stage.addEventListener('webglcontextlost', async (e) => {
+    e.preventDefault(); const next = await simpleStage(); stage = next; wire(); applyText(); layout(); if (clock.s0 >= 0) stage.starTapped(view());
+  });
+  last = performance.now(); open(received); if (bad) toast(copy().invalidLink);
+  addEventListener('hashchange', () => { const err = receive(); editor.hide(); ui.app.inert = false; previewed = false; ui.newSender.value = ''; open(received); if (err) toast(copy().invalidLink); });
+  reducedQuery.addEventListener?.('change', () => location.reload());
+  requestAnimationFrame(frame);
+}
+
+// 確認用。?debug を付けたときだけ、時計を手動で進められる。
+if (query.has('debug')) window.__xmas = { get state() { return state; }, get view() { return view(); }, get stage() { return stage; }, audio, clock, config, get card() { return card; }, get received() { return received; }, hold: (on = true) => { manual = on; }, step: (ms, slice = 50) => { for (let t = ms; t > 0; t -= slice) step(Math.min(slice, t)); return state; } };

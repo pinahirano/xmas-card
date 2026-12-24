@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
+<meta name="theme-color" content="#050b1c">
+<meta name="referrer" content="no-referrer">
+<title></title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M50 6 80 44H66l22 30H58v18H42V74H12l22-30H20z' fill='%2329a366'/></svg>">
+<link rel="stylesheet" href="./css/style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
+</script>
+</head>
+<body data-state="LOAD">
+<!-- 表示する文言はすべて xmas.config.json から入れる。ここには固定文を書かない。 -->
+<main id="app">
+  <canvas id="stage" aria-hidden="true"></canvas>
+  <div id="shade" aria-hidden="true"></div>
+
+  <div id="intro" class="layer">
+    <p id="introName"></p>
+    <p id="introLine"></p>
+  </div>
+
+  <div id="giftRings" aria-hidden="true"><i></i><i></i></div>
+  <button id="starHit" class="hit" type="button" hidden></button>
+  <button id="giftHit" class="hit" type="button" hidden></button>
+  <div id="starHint" class="hint" aria-hidden="true" hidden></div>
+  <div id="giftPointer" aria-hidden="true" hidden></div>
+  <div id="giftHint" class="hint" aria-hidden="true" hidden></div>
+
+  <div id="greeting" class="layer">
+    <div id="greetScroll">
+      <h1 id="title"></h1>
+      <p id="message"></p>
+      <p id="signOff"></p>
+    </div>
+  </div>
+  <canvas id="signature" aria-hidden="true"></canvas>
+  <p id="signatureText" class="sr" hidden></p>
+
+  <div id="tools">
+    <button id="audioBtn" type="button" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="wave" d="M15 9.2a4 4 0 0 1 0 5.6M17.6 6.6a7.6 7.6 0 0 1 0 10.8"/><path class="cross" d="m15.5 9.5 5 5m0-5-5 5"/></svg>
+    </button>
+    <div id="lang">
+      <button id="langBtn" type="button" aria-haspopup="true" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 2.6 4.2 5.6 4.2 9s-1.200 6.400-4.200 9c-3-2.600-4.200-5.600-4.200-9S9 5.600 12 3zM4.800 7.200h14.400M4.800 16.800h14.400"/></svg>
+      </button>
+      <ul id="langMenu" hidden></ul>
+    </div>
+  </div>
+  <button id="previewBack" type="button" hidden></button>
+
+  <form id="panel" novalidate autocomplete="off" hidden>
+    <p id="createPrompt"></p>
+    <p id="arrows" aria-hidden="true"></p>
+    <div class="row">
+      <input id="newSender" type="text" enterkeyhint="done" aria-describedby="newSenderErr">
+      <button id="createBtn" type="submit"></button>
+    </div>
+    <p id="newSenderErr" class="err" role="alert"></p>
+  </form>
+</main>
+
+<section id="editor" role="dialog" aria-modal="true" aria-labelledby="edHeading" hidden>
+  <form id="edForm" novalidate autocomplete="off">
+    <h2 id="edHeading" tabindex="-1"></h2>
+    <div class="field"><label for="edSender"></label><span class="count"></span><input id="edSender" type="text"><p class="err" role="alert"></p></div>
+    <div class="field"><label for="edTitle"></label><span class="count"></span><textarea id="edTitle" rows="2"></textarea><p class="err" role="alert"></p></div>
+    <div class="field"><label for="edMessage"></label><span class="count"></span><textarea id="edMessage" rows="3"></textarea><p class="err" role="alert"></p></div>
+    <div class="field"><label for="edSignOff"></label><span class="count"></span><input id="edSignOff" type="text"><p class="err" role="alert"></p></div>
+    <div class="field" id="musicField"><label for="edMusic"></label><select id="edMusic"></select></div>
+    <button id="edPreview" class="primary" type="submit"></button>
+    <p id="edNotice"></p>
+    <div class="row">
+      <button id="edShare" type="button"></button>
+      <button id="edCopy" type="button"></button>
+    </div>
+    <p id="edStatus" role="status"></p>
+    <input id="edUrl" type="text" readonly hidden>
+    <button id="edBack" type="button"></button>
+  </form>
+</section>
+
+<div id="veil" aria-hidden="true"></div>
+<div id="loading" role="status"><span aria-hidden="true"></span><b class="sr"></b></div>
+<div id="toast" role="status"></div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
