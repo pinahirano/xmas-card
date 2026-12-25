@@ -3,7 +3,7 @@ import { TEXT_KEYS, checkText, fill, graphemes, normalizeText } from './config.j
 import { cardUrl } from './share.js';
 
 const $ = (id) => document.getElementById(id);
-const IDS = { sender: 'edSender', title: 'edTitle', message: 'edMessage' };
+const IDS = { recipient: 'edRecipient', sender: 'edSender', title: 'edTitle', message: 'edMessage' };
 
 /** 日本語入力の変換確定の Enter では送信しない */
 export function guardIme(input) {
@@ -23,7 +23,7 @@ export class Editor {
     Object.assign(this, { config, copy, locale, onPreview, onClose });
     this.root = $('editor');
     const s = config.sharing;
-    this.keys = TEXT_KEYS.filter((k) => k === 'sender' || s.allowTextEdit);
+    this.keys = TEXT_KEYS.filter((k) => k === 'recipient' || k === 'sender' || s.allowTextEdit);
     for (const k of TEXT_KEYS) {
       const el = $(IDS[k]); el.closest('.field').hidden = !this.keys.includes(k);
       el.addEventListener('input', () => { this.count(k); this.showError(k, ''); this.clearStatus(); });
@@ -42,6 +42,7 @@ export class Editor {
     const c = this.c, t = (id, v) => { $(id).textContent = v; };
     t('edHeading', c.editorHeading); t('edPreview', c.preview); t('edShare', c.share); t('edCopy', c.copyLink); t('edBack', c.back); t('edNotice', c.shareNotice);
     for (const k of TEXT_KEYS) this.root.querySelector(`label[for=${IDS[k]}]`).textContent = c[k + 'Label'];
+    $('edRecipient').placeholder = c.recipientPlaceholder;
     this.root.querySelector('label[for=edMusic]').textContent = c.musicLabel;
     const { audio, sharing } = this.config, sel = $('edMusic'), now = sel.value, usable = audio.enabled && audio.tracks.some((x) => x.src);
     $('musicField').hidden = !(usable && sharing.allowMusicChoice);

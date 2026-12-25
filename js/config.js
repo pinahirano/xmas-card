@@ -11,8 +11,8 @@ const TIMING = {
   starTap: ['lift', 'arrive', 'crown', 'santa', 'santaGone', 'pushToGift', 'giftReady'],
   giftTap: ['firstLaunch', 'firstBurst', 'beamOff', 'frameSet', 'signature', 'greeting', 'panel', 'panelReady'],
 };
-export const CARD_KEYS = ['sender', 'title', 'message', 'musicId'];
-export const TEXT_KEYS = ['sender', 'title', 'message'];
+export const CARD_KEYS = ['recipient', 'sender', 'title', 'message', 'musicId'];
+export const TEXT_KEYS = ['recipient', 'sender', 'title', 'message'];
 
 /** 音源は同じサイト内の相対パスだけを許可する。 */
 export function isLocalPath(src) {
@@ -105,7 +105,7 @@ export async function loadConfig(url = './xmas.config.json') {
 
 /** テンプレートに一度だけ値を差し込む。入力値の中の {…} は再解釈しない。 */
 export function fill(template, values) {
-  return String(template).replace(/\{(sender|field|max)\}/g, (m, k) => (k in values ? String(values[k]) : m));
+  return String(template).replace(/\{(recipient|sender|field|max)\}/g, (m, k) => (k in values ? String(values[k]) : m));
 }
 
 const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('ja', { granularity: 'grapheme' }) : null;
@@ -118,7 +118,7 @@ export function normalizeText(s) {
 /** 戻り値: null（合格）または { code:'required'|'tooLong'|'lineLimit', max } */
 export function checkText(key, value, limits) {
   const v = normalizeText(value);
-  if (!v) return { code: 'required' };
+  if (!v) return key === 'recipient' ? null : { code: 'required' };      // 受取人だけは空欄でもよい
   const { maxChars, maxLines } = limits[key];
   if (v.split('\n').length > maxLines) return { code: 'lineLimit', max: maxLines };
   if (graphemes(v.replace(/\n/g, '')).length > maxChars) return { code: 'tooLong', max: maxChars };

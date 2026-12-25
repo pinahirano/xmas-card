@@ -102,8 +102,11 @@ function open(next, { asPreview = false, final = false } = {}) {
 }
 
 /* ---------- 文字 ---------- */
+const names = () => ({ sender: card.sender, recipient: card.recipient });
+/** 受取人が空欄のときは、代わりの言葉を出す */
+const toName = (key) => { const c = copy(); return card.recipient ? fill(c[key], names()) : c[key + 'Empty']; };
 function applyText() {
-  const c = copy(), v = { sender: card.sender }, set = (el, t) => { el.textContent = t; };
+  const c = copy(), v = names(), set = (el, t) => { el.textContent = t; };
   document.documentElement.lang = locale; document.title = fill(c.pageTitle, v);
   set(ui.introLine, fill(c.introLine, v)); set(ui.starHint, c.starHint); set(ui.giftHint, c.giftHint); set(ui.giftPointer, c.giftPointer);
   ui.starHit.setAttribute('aria-label', c.starAction); ui.giftHit.setAttribute('aria-label', c.giftAction);
@@ -116,7 +119,7 @@ function applyText() {
     const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = d.localeName; b.lang = id; b.setAttribute('aria-current', String(id === locale));
     b.addEventListener('click', () => { locale = id; closeLang(); applyText(); layout(); ui.langBtn.focus(); }); li.append(b); return li;
   }));
-  stage.setTag(fill(c.giftLabel, v), fill(c.giftName, v), config.style); paintAudio();
+  stage.setTag(fill(c.giftLabel, v), toName('giftName'), config.style); paintAudio();
 }
 function closeLang() { ui.langMenu.hidden = true; ui.langBtn.setAttribute('aria-expanded', 'false'); }
 ui.langBtn.addEventListener('click', () => { const o = ui.langMenu.hidden; ui.langMenu.hidden = !o; ui.langBtn.setAttribute('aria-expanded', String(o)); });
@@ -128,13 +131,13 @@ document.body.append(probe);
 
 function layout() {
   const W = ui.app.clientWidth, H = ui.app.clientHeight, cs = getComputedStyle(probe), safeT = parseFloat(cs.paddingTop) || 0, safeX = Math.max(parseFloat(cs.paddingLeft) || 0, parseFloat(cs.paddingRight) || 0);
-  const { ledFont: lf, ledTitle, ledMessage, ledName } = config.style, LW = 500, v = { sender: card.sender }, c = copy(), px = (n) => n + 'px';
+  const { ledFont: lf, ledTitle, ledMessage, ledName } = config.style, LW = 500, v = names(), c = copy(), px = (n) => n + 'px';
   const wide = W - 2 * (safeX + 18), clear = W - 2 * (safeX + 62);            // clear: 右上のボタンを避けた幅
 
   // 到着画面
   drones.resize(W, H, devicePixelRatio || 1);
   const led = (el, key, L, cy, color) => el.classList.toggle('plain', !drones.setText(key, L, lf, LW, W / 2, cy, color));
-  const name = layoutText(fill(c.introName, v), { family: lf, weight: LW, size: 0.12 * H, maxW: W < 600 ? wide : Math.min(clear, W * 0.86) });
+  const name = layoutText(toName('introName'), { family: lf, weight: LW, size: 0.12 * H, maxW: W < 600 ? wide : Math.min(clear, W * 0.86) });
   const top = Math.max(0.11 * H, safeT + (W < 600 ? 58 : 8) + name.height / 2);
   ui.introName.textContent = name.lines.join('\n'); Object.assign(ui.introName.style, { fontSize: px(name.size), top: px(top) }); led(ui.introName, 'intro', name, top, ledName);
   const line = clamp(0.034 * H, 16, 32); ui.introLine.style.fontSize = px(line);
@@ -240,7 +243,7 @@ ui.panel.addEventListener('submit', (e) => {
   e.preventDefault(); if (state !== 'FINAL') return;
   const msg = errorText('sender', ui.newSender.value, config, copy()); ui.newSenderErr.textContent = msg;
   if (msg) { ui.newSender.setAttribute('aria-invalid', 'true'); ui.newSender.focus(); return; }
-  previewed = false; editor.load({ ...received, sender: ui.newSender.value.trim() }); ui.app.inert = true; editor.show();
+  previewed = false; editor.load({ ...received, recipient: '', sender: ui.newSender.value.trim() }); ui.app.inert = true; editor.show();
 });
 ui.previewBack.addEventListener('click', () => { audio.stop(); ui.app.inert = true; editor.show(); });
 

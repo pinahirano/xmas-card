@@ -3,6 +3,7 @@ export default {
   "version": 1,
   "locale": "ja",
   "card": {
+    "recipient": "",
     "sender": "Pina",
     "title": "Merry Christmas",
     "message": "今年もお世話になりました",
@@ -14,10 +15,12 @@ export default {
       "pageTitle": "{sender}さんからのクリスマスカード",
       "loading": "🎄",
       "loadingLabel": "カードを準備しています",
-      "introName": "{sender}",
+      "introName": "{recipient}",
+      "introNameEmpty": "For You",
       "introLine": "Season's Greetings 🎄",
-      "giftLabel": "A Gift from",
-      "giftName": "{sender}",
+      "giftLabel": "A Gift to",
+      "giftName": "{recipient}",
+      "giftNameEmpty": "You",
       "signature": "{sender}",
       "starHint": "Tap this star ✨",
       "giftHint": "Tap this box 🎁",
@@ -30,6 +33,8 @@ export default {
       "audioUnavailable": "音声を再生できないため、映像のみで続けます。",
       "createPrompt": "💙 あなたの名前で送りましょう",
       "arrows": "👇👇👇👇",
+      "recipientLabel": "受取人のお名前",
+      "recipientPlaceholder": "例：山田 花子 様（空欄でも送れます）",
       "senderLabel": "贈り主のお名前",
       "senderPlaceholder": "👉 お名前を入力してください",
       "createButton": "👉 作る",
@@ -133,6 +138,10 @@ export default {
     "button": "#10733B"
   },
   "limits": {
+    "recipient": {
+      "maxChars": 24,
+      "maxLines": 1
+    },
     "sender": {
       "maxChars": 24,
       "maxLines": 1
