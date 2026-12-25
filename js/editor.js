@@ -41,7 +41,7 @@ export class Editor {
 
   translate() {
     const c = this.c, t = (id, v) => { $(id).textContent = v; };
-    t('edHeading', c.editorHeading); t('edPreview', c.preview); t('edShare', c.share); t('edCopy', c.copyLink); t('edBack', c.back); t('edLogNotice', c.logNotice); $('edLogNotice').hidden = !this.config.log.url;
+    t('edHeading', c.editorHeading); t('edPreview', c.preview); t('edShare', c.share); t('edCopy', c.copyLink); t('edBack', c.back);
     for (const k of TEXT_KEYS) this.root.querySelector(`label[for=${IDS[k]}]`).textContent = c[k + 'Label'];
     $('edRecipient').placeholder = c.recipientPlaceholder;
     this.root.querySelector('label[for=edMusic]').textContent = c.musicLabel;
