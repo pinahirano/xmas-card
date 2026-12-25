@@ -143,12 +143,12 @@ function layout() {
   const line = clamp(0.034 * H, 16, 32); ui.introLine.style.fontSize = px(line);
   ui.introLine.style.top = px(Math.max(0.2 * H, top + name.height / 2 + H * 0.012 + ui.introLine.offsetHeight / 2));
 
-  // 完成画面。ドローンが同じ場所で、見出し → メッセージ → 贈り主の名前 の順に描く。残りに木を収める。
+  // 完成画面。ドローンが同じ場所で、見出し → 受取人の名前 → メッセージ → 贈り主の名前 の順に描く（受取人が空欄なら飛ばす）。残りに木を収める。
   const narrow = W < H, big = Math.min(wide, W * (narrow ? 0.9 : 0.7)), y0 = Math.max(0.045 * H, safeT + (W < 600 && (audio.available || preview) ? 58 : 10)), room = H * (narrow ? 0.34 : 0.31), hold = tm.droneShow.hold;
   const title = layoutText(card.title, { family: lf, weight: LW, size: clamp((narrow ? 0.12 : 0.15) * H, 34, 170), maxW: big, minScale: 0.7, leading: 1.2 });
-  const sig = layoutText(fill(c.signature, v), { family: lf, weight: LW, size: clamp((narrow ? 0.14 : 0.2) * H, 36, 200), maxW: big, leading: 1.12 });
+  const nameOf = (t) => layoutText(t, { family: lf, weight: LW, size: clamp((narrow ? 0.14 : 0.2) * H, 36, 200), maxW: big, leading: 1.12 });
   const pages = layoutMessage(card.message, { family: lf, weight: LW, maxW: big, maxH: room, max: clamp((narrow ? 0.085 : 0.12) * H, 30, 120), min: Math.min(clamp(W * 0.075, 23, 32), 0.07 * H) });
-  shots = [{ key: 'title', L: title, color: ledTitle, hold }, ...pages.map((L, i) => ({ key: 'message' + i, L, color: ledMessage, hold: Math.max(hold, 1500 + 110 * L.lines.join('').length) })), { key: 'name', L: sig, color: ledName, hold }];
+  shots = [{ key: 'title', L: title, color: ledTitle, hold }, ...(card.recipient ? [{ key: 'recipient', L: nameOf(toName('introName')), color: ledName, hold }] : []), ...pages.map((L, i) => ({ key: 'message' + i, L, color: ledMessage, hold: Math.max(hold, 1500 + 110 * L.lines.join('').length) })), { key: 'name', L: nameOf(fill(c.signature, v)), color: ledName, hold }];
   const ledH = Math.max(...shots.map((f) => f.L.height)), ledW = Math.max(...shots.map((f) => f.L.width)), sy = Math.max(y0 + ledH / 2, (y0 + 0.36 * H) / 2);
   for (const f of shots) f.plain = !drones.setText(f.key, f.L, lf, LW, W / 2, sy, f.color);
   // 出し始めた後は、画面の向きなどで場面の数が変わっても時刻を動かさない
