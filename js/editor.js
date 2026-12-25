@@ -23,6 +23,7 @@ export class Editor {
     Object.assign(this, { config, copy, locale, onPreview, onClose });
     this.root = $('editor');
     const s = config.sharing;
+    this.told = new Set();
     this.keys = TEXT_KEYS.filter((k) => k === 'recipient' || k === 'sender' || s.allowTextEdit);
     for (const k of TEXT_KEYS) {
       const el = $(IDS[k]); el.closest('.field').hidden = !this.keys.includes(k);
@@ -40,7 +41,7 @@ export class Editor {
 
   translate() {
     const c = this.c, t = (id, v) => { $(id).textContent = v; };
-    t('edHeading', c.editorHeading); t('edPreview', c.preview); t('edShare', c.share); t('edCopy', c.copyLink); t('edBack', c.back); t('edNotice', c.shareNotice);
+    t('edHeading', c.editorHeading); t('edPreview', c.preview); t('edShare', c.share); t('edCopy', c.copyLink); t('edBack', c.back); t('edNotice', c.shareNotice); t('edNotify', c.notifyNotice); $('edNotify').hidden = !this.config.notify.url;
     for (const k of TEXT_KEYS) this.root.querySelector(`label[for=${IDS[k]}]`).textContent = c[k + 'Label'];
     $('edRecipient').placeholder = c.recipientPlaceholder;
     this.root.querySelector('label[for=edMusic]').textContent = c.musicLabel;
@@ -71,16 +72,24 @@ export class Editor {
   }
   clearStatus() { $('edStatus').textContent = ''; $('edUrl').hidden = true; }
   manual(url) { $('edStatus').textContent = this.c.manualCopy; const u = $('edUrl'); u.hidden = false; u.value = url; u.setAttribute('aria-label', this.c.copyLink); u.focus(); u.select(); }
+  /** リンクができたことを運営者へ知らせる（画面の案内文 notifyNotice に書いたとおりの内容だけ）。失敗しても共有は続ける。 */
+  notify(card, url) {
+    const to = this.config.notify.url; if (!to || this.told.has(url)) return; this.told.add(url);
+    const t = this.config.audio.tracks.find((x) => x.id === card.musicId), music = t ? t.label[this.locale()] ?? t.id : '';
+    const { recipient, sender, title, message } = card;
+    try { fetch(to, { method: 'POST', mode: 'no-cors', credentials: 'omit', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ recipient, sender, title, message, music, url }) }).catch(() => {}); } catch { /* 知らせられなくても続ける */ }
+  }
   async copyLink() {
     const card = this.collect(); if (!card) return;
     const url = cardUrl(card, this.locale()); this.clearStatus();
+    this.notify(card, url);
     try { await navigator.clipboard.writeText(url); $('edStatus').textContent = this.c.copied; } catch { this.manual(url); }
   }
   async share() {
     const card = this.collect(); if (!card) return;
     const data = { title: fill(this.c.shareTitle, { sender: card.sender }), url: cardUrl(card, this.locale()) }; this.clearStatus();
     if (!navigator.share || (navigator.canShare && !navigator.canShare(data))) return this.copyLink();
-    try { await navigator.share(data); } catch (e) { if (e.name !== 'AbortError') this.manual(data.url); }
+    try { await navigator.share(data); this.notify(card, data.url); } catch (e) { if (e.name !== 'AbortError') { this.notify(card, data.url); this.manual(data.url); } }
   }
   trap(e) {
     if (e.key === 'Escape' && !e.isComposing) { this.onClose(); return; }

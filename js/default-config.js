@@ -31,7 +31,7 @@ export default {
       "audioOn": "音楽を再生する",
       "audioOff": "音楽を消す",
       "audioUnavailable": "音声を再生できないため、映像のみで続けます。",
-      "createPrompt": "💙 あなたの名前で送りましょう",
+      "createPrompt": "💚 あなたの名前で送りましょう",
       "arrows": "👇👇👇👇",
       "recipientLabel": "受取人のお名前",
       "recipientPlaceholder": "例：山田 花子 様（空欄でも送れます）",
@@ -50,6 +50,7 @@ export default {
       "manualCopy": "リンクを選択してコピーしてください。",
       "shareTitle": "{sender}さんからのカード",
       "shareNotice": "リンクを知っている人には、名前とメッセージが見えます。",
+      "notifyNotice": "「共有する」または「リンクをコピー」を押すと、お名前・メッセージなどカードの内容とリンクが、このサイトの運営者（Pina）にも送信されます。",
       "required": "{field}を入力してください。",
       "tooLong": "{field}は{max}文字以内にしてください。",
       "lineLimit": "{field}は{max}行以内にしてください。",
@@ -154,6 +155,9 @@ export default {
       "maxChars": 96,
       "maxLines": 3
     }
+  },
+  "notify": {
+    "url": ""
   },
   "sharing": {
     "enabled": true,
