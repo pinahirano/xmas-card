@@ -615,7 +615,12 @@ export class Stage3D {
     this.tag.scale.set(t.w, t.h, 1);
   }
 
-  async prepare() { await Promise.race([this.moonReady, new Promise((r) => setTimeout(r, 2500))]); try { await this.renderer.compileAsync(this.scene, this.camera); } catch { /* 初回描画時に用意される */ } }
+  async prepare() {
+    const within = (job, ms) => Promise.race([job, new Promise((r) => setTimeout(r, ms))]);
+    await within(this.moonReady, 2500);
+    // 画像処理が混み合うと完了の知らせが届かないことがある。待ち続けず先へ進み、残りは初回描画時に用意する
+    try { await within(this.renderer.compileAsync(this.scene, this.camera), 3000); } catch { /* 初回描画時に用意される */ }
+  }
 
   /** カードを最初から開く */
   reset() {

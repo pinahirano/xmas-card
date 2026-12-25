@@ -280,10 +280,10 @@ const wire = () => { stage.onBurst = () => audio.effect('firework'); };
   await new Promise((r) => setTimeout(r, 30));          // 読み込み表示を先に描かせる
   stage = await createStage(); const bad = await job; wire(); card = received;
   await Promise.race([document.fonts?.ready, new Promise((r) => setTimeout(r, 1500))]);
-  audio.open(card.musicId); applyText(); layout(); await stage.prepare(); stage.reset(); stage.render(view());
   ui.stage.addEventListener('webglcontextlost', async (e) => {
     e.preventDefault(); const next = await simpleStage(); stage = next; wire(); applyText(); layout(); if (clock.s0 >= 0) stage.starTapped(view());
   });
+  audio.open(card.musicId); applyText(); layout(); await stage.prepare(); stage.reset(); stage.render(view());
   last = performance.now(); open(received); if (bad) toast(copy()[bad]);
   addEventListener('hashchange', async () => { const err = await receive(); if (err === null) return; editor.hide(); ui.app.inert = false; previewed = false; ui.newSender.value = ''; open(received); if (err) toast(copy()[err]); });
   reducedQuery.addEventListener?.('change', () => location.reload());
