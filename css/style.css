@@ -97,7 +97,7 @@ button{cursor:pointer;background:none;border:0;touch-action:manipulation}
 #editor .primary{background:var(--button);border-color:transparent}
 #editor .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 #editor #edBack{border-color:transparent;color:#cfe0fb}
-#edNotice,#edNotify{font-size:14px;color:#cbd7ea;margin-bottom:-6px}
+#edNotice{font-size:14px;color:#cbd7ea;margin-bottom:-6px}
 #edStatus{font-weight:700;color:#aef0c4}
 #edStatus:empty{display:none}
 

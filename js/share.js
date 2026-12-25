@@ -64,17 +64,24 @@ function decodeLong(s) {
 
 export function cardUrl(card, locale) {
   const u = new URL(location.href);
-  u.search = '';
+  u.search = '?2';      // リンク形式の版。端末に残った前の版ではなく、最新のページを読み込ませる。形式を変えたら数字を上げる
   u.hash = 'card=' + encodeCard(card, locale);
   return u.href;
 }
 
-/** 戻り値: null（カード指定なし） / { error:true } / { card, locale } */
+/** リンクの後ろに付いた句点・空白・追跡用の文字（&fbclid=… など）を除いて読む。
+    戻り値: null（カード指定なし） / { error:true } / { card, locale } */
 export function readCard(hash, config) {
   if (!hash.startsWith('#card=')) return null;
+  let raw = hash.slice(6); try { raw = decodeURIComponent(raw); } catch { /* そのまま読む */ }
+  if (!raw.trim()) return null;
+  const head = (t) => t.match(/^[A-Za-z0-9_-]*/)[0], a = head(raw.trimStart()), b = head(raw.replace(/\s+/g, ''));
+  const r = parseCard(a, config);
+  return r.error && b !== a ? parseCard(b, config) : r;      // 途中で改行されたリンクは、つなげて読み直す
+}
+function parseCard(s, config) {
   try {
-    const s = hash.slice(6);
-    if (!s || s.length > MAX_LENGTH || !/^[A-Za-z0-9_-]+$/.test(s)) throw 0;
+    if (!s || s.length > MAX_LENGTH) throw 0;
     const d = s[0] === '2' ? decodeShort(s) : decodeLong(s);
     if (!d || typeof d !== 'object' || !sameKeys(d, ['version', 'locale', 'card']) || d.version !== 1) throw 0;
     if (typeof d.locale !== 'string' || !Object.hasOwn(config.copy, d.locale)) throw 0;

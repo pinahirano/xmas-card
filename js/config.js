@@ -24,7 +24,7 @@ export function validateConfig(c) {
   const need = (ok, msg) => { if (!ok) e.push(msg); return ok; };
   if (!need(isObj(c), '設定全体がオブジェクトではありません')) return e;
   need(c.version === 1, 'version は 1 にしてください');
-  for (const k of ['card', 'copy', 'audio', 'timingMs', 'style', 'limits', 'sharing', 'notify']) need(isObj(c[k]), `${k} がありません`);
+  for (const k of ['card', 'copy', 'audio', 'timingMs', 'style', 'limits', 'sharing']) need(isObj(c[k]), `${k} がありません`);
   if (e.length) return e;
 
   need(isObj(c.copy[c.locale]), `locale "${c.locale}" の文言が copy にありません`);
@@ -76,7 +76,6 @@ export function validateConfig(c) {
     need(isObj(l) && Number.isInteger(l.maxChars) && l.maxChars > 0 && Number.isInteger(l.maxLines) && l.maxLines > 0, `limits.${k} が不正です`);
   }
   for (const k of ['enabled', 'allowTextEdit', 'allowMusicChoice']) need(typeof c.sharing[k] === 'boolean', `sharing.${k} は true / false です`);
-  need(c.notify.url === '' || /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(c.notify.url), 'notify.url は空か、Google Apps Script のウェブアプリの URL です');
   return e;
 }
 
