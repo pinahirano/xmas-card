@@ -13,7 +13,6 @@ export default {
     "ja": {
       "localeName": "日本語",
       "pageTitle": "{sender}さんからのクリスマスカード",
-      "loading": "🎄",
       "loadingLabel": "カードを準備しています",
       "introName": "{recipient}",
       "introNameEmpty": "For You",
@@ -32,7 +31,6 @@ export default {
       "audioOff": "音楽を消す",
       "audioUnavailable": "音声を再生できないため、映像のみで続けます。",
       "createPrompt": "💚 あなたの名前で送りましょう",
-      "arrows": "👇👇👇👇",
       "recipientLabel": "受取人のお名前",
       "recipientPlaceholder": "例：山田 花子 様（空欄でも送れます）",
       "senderLabel": "贈り主のお名前",
@@ -50,6 +48,9 @@ export default {
       "manualCopy": "リンクを選択してコピーしてください。",
       "shareTitle": "{sender}さんからのカード",
       "shareNotice": "リンクを知っている人には、名前とメッセージが見えます。",
+      "logNotice": "「共有する」または「リンクをコピー」を押すと、安全管理のため、お名前・メッセージなどカードの内容、リンク、日時をサイトの運営者（Pina）が記録します。",
+      "logging": "リンクを作っています…",
+      "logFailed": "記録できなかったため、リンクを作れませんでした。通信状態を確認して、もう一度お試しください。",
       "required": "{field}を入力してください。",
       "tooLong": "{field}は{max}文字以内にしてください。",
       "lineLimit": "{field}は{max}行以内にしてください。",
@@ -154,6 +155,9 @@ export default {
       "maxChars": 96,
       "maxLines": 3
     }
+  },
+  "log": {
+    "url": ""
   },
   "sharing": {
     "enabled": true,

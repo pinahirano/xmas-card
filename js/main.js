@@ -9,7 +9,7 @@ import { clamp, smooth, reducedVeil } from './shots.js';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
-const ui = Object.fromEntries(['app', 'stage', 'drones', 'intro', 'introName', 'introLine', 'starHit', 'giftHit', 'starHint', 'giftHint', 'giftPointer', 'giftRings', 'title', 'message', 'signature', 'signatureText', 'audioBtn', 'langBtn', 'langMenu', 'previewBack', 'panel', 'createPrompt', 'arrows', 'newSender', 'createBtn', 'newSenderErr', 'veil', 'loading', 'toast'].map((id) => [id, $(id)]));
+const ui = Object.fromEntries(['app', 'stage', 'drones', 'intro', 'introName', 'introLine', 'starHit', 'giftHit', 'starHint', 'giftHint', 'giftPointer', 'giftRings', 'title', 'message', 'signature', 'signatureText', 'audioBtn', 'langBtn', 'langMenu', 'previewBack', 'panel', 'createPrompt', 'newSender', 'createBtn', 'newSenderErr', 'veil', 'loading', 'toast'].map((id) => [id, $(id)]));
 
 const config = await loadConfig();
 const tm = config.timingMs;
@@ -111,7 +111,7 @@ function applyText() {
   set(ui.introLine, fill(c.introLine, v)); set(ui.starHint, c.starHint); set(ui.giftHint, c.giftHint); set(ui.giftPointer, c.giftPointer);
   ui.starHit.setAttribute('aria-label', c.starAction); ui.giftHit.setAttribute('aria-label', c.giftAction);
   set(ui.message, card.message); set(ui.title, card.title); set(ui.signatureText, fill(c.signature, v));
-  set(ui.createPrompt, c.createPrompt); set(ui.arrows, c.arrows); set(ui.createBtn, c.createButton); set(ui.previewBack, c.back);
+  set(ui.createPrompt, c.createPrompt); set(ui.createBtn, c.createButton); set(ui.previewBack, c.back);
   ui.newSender.placeholder = c.senderPlaceholder; ui.newSender.setAttribute('aria-label', c.senderLabel);
   const many = Object.keys(config.copy).length > 1; ui.langBtn.disabled = !many;
   if (many) { ui.langBtn.setAttribute('aria-label', c.language); ui.langBtn.removeAttribute('aria-hidden'); } else ui.langBtn.setAttribute('aria-hidden', 'true');
@@ -272,7 +272,7 @@ async function simpleStage() {
 const wire = () => { stage.onBurst = () => audio.effect('firework'); };
 
 {
-  const [mark, label] = ui.loading.children; mark.textContent = copy().loading; label.textContent = copy().loadingLabel;
+  ui.loading.querySelector('b').textContent = copy().loadingLabel;
   const bad = receive();
   await new Promise((r) => setTimeout(r, 30));          // 読み込み表示を先に描かせる
   stage = await createStage(); wire(); card = received;

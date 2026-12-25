@@ -23,6 +23,7 @@ export class Editor {
     Object.assign(this, { config, copy, locale, onPreview, onClose });
     this.root = $('editor');
     const s = config.sharing;
+    this.logged = new Set();
     this.keys = TEXT_KEYS.filter((k) => k === 'recipient' || k === 'sender' || s.allowTextEdit);
     for (const k of TEXT_KEYS) {
       const el = $(IDS[k]); el.closest('.field').hidden = !this.keys.includes(k);
@@ -40,7 +41,7 @@ export class Editor {
 
   translate() {
     const c = this.c, t = (id, v) => { $(id).textContent = v; };
-    t('edHeading', c.editorHeading); t('edPreview', c.preview); t('edShare', c.share); t('edCopy', c.copyLink); t('edBack', c.back); t('edNotice', c.shareNotice);
+    t('edHeading', c.editorHeading); t('edPreview', c.preview); t('edShare', c.share); t('edCopy', c.copyLink); t('edBack', c.back); t('edNotice', c.shareNotice); t('edLogNotice', c.logNotice); $('edLogNotice').hidden = !this.config.log.url;
     for (const k of TEXT_KEYS) this.root.querySelector(`label[for=${IDS[k]}]`).textContent = c[k + 'Label'];
     $('edRecipient').placeholder = c.recipientPlaceholder;
     this.root.querySelector('label[for=edMusic]').textContent = c.musicLabel;
@@ -71,15 +72,37 @@ export class Editor {
   }
   clearStatus() { $('edStatus').textContent = ''; $('edUrl').hidden = true; }
   manual(url) { $('edStatus').textContent = this.c.manualCopy; const u = $('edUrl'); u.hidden = false; u.value = url; u.setAttribute('aria-label', this.c.copyLink); u.focus(); u.select(); }
+  needsLog(url) { return !!this.config.log.url && !this.logged.has(url); }
+  /** 記録できたときだけ true。記録が済むまでリンクを渡さない。送る内容は画面の案内文 logNotice のとおり。 */
+  async log(card, url) {
+    if (!this.needsLog(url)) return true;
+    const t = this.config.audio.tracks.find((x) => x.id === card.musicId), { sender, recipient, title, message } = card;
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000), buttons = [$('edShare'), $('edCopy')];
+    buttons.forEach((b) => { b.disabled = true; }); $('edStatus').textContent = this.c.logging;
+    try {
+      const res = await fetch(this.config.log.url, { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', signal: stop.signal, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ sender, recipient, title, message, music: t ? t.label[this.locale()] ?? t.id : card.musicId, url }) });
+      if (!res.ok || (await res.json()).ok !== true) throw 0;
+      this.logged.add(url); this.clearStatus(); return true;
+    } catch { $('edStatus').textContent = this.c.logFailed; return false; } finally { clearTimeout(timer); buttons.forEach((b) => { b.disabled = false; }); }
+  }
   async copyLink() {
     const card = this.collect(); if (!card) return;
     const url = cardUrl(card, this.locale()); this.clearStatus();
-    try { await navigator.clipboard.writeText(url); $('edStatus').textContent = this.c.copied; } catch { this.manual(url); }
+    const wait = this.needsLog(url), job = this.log(card, url);
+    try {
+      // 記録を待つ間に「押した直後」の扱いが切れる端末があるため、コピーの予約を先にしておく
+      if (wait && navigator.clipboard.write && window.ClipboardItem) {
+        const text = job.then((ok) => { if (!ok) throw 0; return new Blob([url], { type: 'text/plain' }); }); text.catch(() => {});
+        await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })]);
+      } else if (await job) await navigator.clipboard.writeText(url); else return;
+      $('edStatus').textContent = this.c.copied;
+    } catch { if (await job) this.manual(url); }
   }
   async share() {
     const card = this.collect(); if (!card) return;
     const data = { title: fill(this.c.shareTitle, { sender: card.sender }), url: cardUrl(card, this.locale()) }; this.clearStatus();
     if (!navigator.share || (navigator.canShare && !navigator.canShare(data))) return this.copyLink();
+    if (!(await this.log(card, data.url))) return;
     try { await navigator.share(data); } catch (e) { if (e.name !== 'AbortError') this.manual(data.url); }
   }
   trap(e) {
