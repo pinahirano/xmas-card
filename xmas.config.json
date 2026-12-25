@@ -100,7 +100,7 @@
     "title": { "maxChars": 32, "maxLines": 2 },
     "message": { "maxChars": 96, "maxLines": 3 }
   },
-  "log": { "url": "" },
+  "log": { "url": "https://script.google.com/macros/s/AKfycbxyZgKy9Xof0LU_nA81dZIBWPN9ILTwnldz7hLstRpTIjPzWbqpSdVEYeBvELYF_9qz/exec" },
   "sharing": {
     "enabled": true,
     "allowTextEdit": true,

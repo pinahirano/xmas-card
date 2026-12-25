@@ -157,7 +157,7 @@ export default {
     }
   },
   "log": {
-    "url": ""
+    "url": "https://script.google.com/macros/s/AKfycbxyZgKy9Xof0LU_nA81dZIBWPN9ILTwnldz7hLstRpTIjPzWbqpSdVEYeBvELYF_9qz/exec"
   },
   "sharing": {
     "enabled": true,
