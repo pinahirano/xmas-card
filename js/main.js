@@ -39,7 +39,7 @@ const cues = [
 ];
 const audio = new CardAudio(config.audio, { onChange: paintAudio, onUnavailable: () => toast(copy().audioUnavailable) });
 const drones = new Drones(ui.drones, { reduced });
-const showPanel = () => config.sharing.enabled && !preview;
+const showPanel = () => config.sharing.enabled;
 
 function view() {
   const at = (z) => (z < 0 ? -1 : clock.now - z);
@@ -234,7 +234,7 @@ function toast(text) { ui.toast.textContent = text; ui.toast.classList.add('show
 let previewed = false;
 const editor = new Editor(config, {
   copy, locale: () => locale,
-  onPreview: (d) => { draft = d; previewed = true; editor.hide(); ui.app.inert = false; open(draft, { asPreview: true }); ui.previewBack.focus({ preventScroll: true }); usedKeyboard = false; },
+  onPreview: (d) => { draft = d; previewed = true; ui.newSender.value = d.sender; editor.hide(); ui.app.inert = false; open(draft, { asPreview: true }); ui.previewBack.focus({ preventScroll: true }); usedKeyboard = false; },
   onClose: () => { editor.hide(); ui.app.inert = false; if (previewed) { previewed = false; open(received, { final: true }); } ui.newSender.focus({ preventScroll: true }); },
 });
 guardIme(ui.newSender);
@@ -243,9 +243,10 @@ ui.panel.addEventListener('submit', (e) => {
   e.preventDefault(); if (state !== 'FINAL') return;
   const msg = errorText('sender', ui.newSender.value, config, copy()); ui.newSenderErr.textContent = msg;
   if (msg) { ui.newSender.setAttribute('aria-invalid', 'true'); ui.newSender.focus(); return; }
-  previewed = false; editor.load({ ...received, recipient: '', sender: ui.newSender.value.trim() }); ui.app.inert = true; editor.show();
+  // 表示中のカード（届いたカード、またはプレビュー中のカスタマイズ版）をもとに、次の1枚を作る。受取人だけは引き継がない
+  previewed = false; editor.load({ ...card, recipient: '', sender: ui.newSender.value.trim() }); ui.app.inert = true; editor.show();
 });
-ui.previewBack.addEventListener('click', () => { audio.stop(); ui.app.inert = true; editor.show(); });
+ui.previewBack.addEventListener('click', () => { audio.stop(); previewed = true; editor.load(draft); ui.app.inert = true; editor.show(); });
 
 /* ---------- 起動 ---------- */
 function receive() {
