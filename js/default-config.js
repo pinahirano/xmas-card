@@ -5,7 +5,7 @@ export default {
   "card": {
     "sender": "Pina",
     "title": "Merry Christmas",
-    "message": "いつも光と幸せに包まれますように！",
+    "message": "今年もお世話になりました",
     "musicId": "silent"
   },
   "copy": {
@@ -15,8 +15,8 @@ export default {
       "loading": "🎄",
       "loadingLabel": "カードを準備しています",
       "introName": "{sender}",
-      "introLine": "さんからクリスマスのサプライズが届きました 🎄",
-      "giftLabel": "贈り主：",
+      "introLine": "Season's Greeting 🎄",
+      "giftLabel": "A Gift from",
       "giftName": "{sender}",
       "signature": "{sender}",
       "starHint": "星をタップ ✨",

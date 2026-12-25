@@ -42,7 +42,7 @@ function chunks(text, level) {
   const words = level === 2 ? graphemes(text) : segmenter ? [...segmenter.segment(text)].map((s) => s.segment) : text.split(/(?<=\s)/), out = [];
   for (const w of words) {
     const prev = out[out.length - 1], latin = level < 2 && /^[\w'’-]+$/.test(w) && /[\w'’-]$/.test(prev || '');
-    if (prev !== undefined && (NO_HEAD.test(w) || OPEN.test(prev) || latin || (level === 0 && /^[\u3041-\u309f]/.test(w)) || (level === 1 && /^[\u3041-\u309f]{1,2}$/.test(w)))) out[out.length - 1] += w; else out.push(w);
+    if (prev !== undefined && (NO_HEAD.test(w) || OPEN.test(prev) || latin || (level === 0 && /^[\u3041-\u309f]/.test(w) && !/^[おご][\u4e00-\u9fff]/.test(w)) || (level === 1 && /^[\u3041-\u309f]{1,2}$/.test(w)))) out[out.length - 1] += w; else out.push(w);
   }
   return out;
 }

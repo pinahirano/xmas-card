@@ -23,15 +23,17 @@ const copy = () => config.copy[locale];
 
 /* ---------- 時計と状態 ---------- */
 const clock = { now: 0, t0: -1, s0: -1, g0: -1, tapT: 0, waitAt: 0 };
-let state = 'LOAD', fired = new Set(), stage = null, manual = false, last = 0, usedKeyboard = false, geo = null, shots = [];
+let state = 'LOAD', fired = new Set(), stage = null, manual = false, last = 0, usedKeyboard = false, geo = null, shots = [], lapWait = 0;
+// 作成パネルは、ドローンが最後の場面（名前）を見せ終えてから出す。lapWait はそのために延ばす時間。
+const panelAt = () => tm.giftTap.panel + lapWait, readyAt = () => tm.giftTap.panelReady + lapWait;
 const cues = [
   ['S', () => 0, () => audio.cue('starTap')],
   ['S', () => tm.starTap.crown, () => audio.cue('starCrown')],
   ['G', () => 0, () => audio.cue('giftTap')],
   ['G', () => tm.giftTap.signature, () => { audio.cue('signature'); ui.signatureText.hidden = false; }],
   ['G', () => tm.giftTap.greeting, () => { document.body.dataset.greet = ''; }],
-  ['G', () => tm.giftTap.panel, () => { if (showPanel()) { ui.panel.hidden = false; ui.panel.inert = true; } }],
-  ['G', () => tm.giftTap.panelReady, () => { ui.panel.inert = false; }],
+  ['G', panelAt, () => { if (showPanel()) { ui.panel.hidden = false; ui.panel.inert = true; } }],
+  ['G', readyAt, () => { ui.panel.inert = false; }],
 ];
 const audio = new CardAudio(config.audio, { onChange: paintAudio, onUnavailable: () => toast(copy().audioUnavailable) });
 const drones = new Drones(ui.drones, { reduced });
@@ -45,7 +47,7 @@ function stateAt({ T, S, G }) {
   if (clock.t0 < 0) return 'LOAD';
   if (S < 0) return T < tm.scene.intro ? 'INTRO' : 'WAIT_STAR';
   if (G < 0) return S < tm.starTap.arrive ? 'STAR_FLIGHT' : S < tm.starTap.pushToGift ? 'CROWN' : S < tm.starTap.giftReady ? 'GIFT_FOCUS' : 'WAIT_GIFT';
-  return G < tm.giftTap.signature ? 'OPEN' : G < tm.giftTap.panelReady ? 'GREETING' : 'FINAL';
+  return G < tm.giftTap.signature ? 'OPEN' : G < readyAt() ? 'GREETING' : 'FINAL';
 }
 function setState(next) {
   if (next === state) return;
@@ -90,7 +92,7 @@ function open(next, { asPreview = false, final = false } = {}) {
   stage.reset(); audio.open(card.musicId); applyText(); layout();
   if (final) {
     // 編集画面から元のカードの完成画面へ戻る。途中の合図と音は繰り返さない。
-    clock.now += 9e4; stage.starTapped(view()); clock.s0 = clock.now - 6e4; clock.g0 = clock.now - tm.giftTap.panelReady - 3e3;
+    clock.now += 9e4; stage.starTapped(view()); clock.s0 = clock.now - 6e4; clock.g0 = clock.now - readyAt() - 3e3;
     const cue = audio.cue; audio.cue = () => {}; runCues(); audio.cue = cue;
     if (audio.ctx) audio.startMusic();
   }
@@ -137,20 +139,22 @@ function layout() {
   ui.introLine.style.top = px(Math.max(0.2 * H, top + name.height / 2 + H * 0.012 + ui.introLine.offsetHeight / 2));
 
   // 完成画面。ドローンが同じ場所で、見出し → メッセージ → 贈り主の名前 の順に描く。残りに木を収める。
-  const narrow = W < H, big = Math.min(wide, W * (narrow ? 0.9 : 0.72)), y0 = Math.max(0.045 * H, safeT + (W < 600 && (audio.available || preview) ? 58 : 10)), room = H * (narrow ? 0.34 : 0.31), hold = tm.droneShow.hold;
+  const narrow = W < H, big = Math.min(wide, W * (narrow ? 0.9 : 0.7)), y0 = Math.max(0.045 * H, safeT + (W < 600 && (audio.available || preview) ? 58 : 10)), room = H * (narrow ? 0.34 : 0.31), hold = tm.droneShow.hold;
   const title = layoutText(card.title, { family: lf, weight: LW, size: clamp((narrow ? 0.12 : 0.15) * H, 34, 170), maxW: big, minScale: 0.7, leading: 1.2 });
   const sig = layoutText(fill(c.signature, v), { family: lf, weight: LW, size: clamp((narrow ? 0.14 : 0.2) * H, 36, 200), maxW: big, leading: 1.12 });
   const pages = layoutMessage(card.message, { family: lf, weight: LW, maxW: big, maxH: room, max: clamp((narrow ? 0.085 : 0.12) * H, 30, 120), min: Math.min(clamp(W * 0.075, 23, 32), 0.07 * H) });
   shots = [{ key: 'title', L: title, color: ledTitle, hold }, ...pages.map((L, i) => ({ key: 'message' + i, L, color: ledMessage, hold: Math.max(hold, 1500 + 110 * L.lines.join('').length) })), { key: 'name', L: sig, color: ledName, hold }];
   const ledH = Math.max(...shots.map((f) => f.L.height)), ledW = Math.max(...shots.map((f) => f.L.width)), sy = Math.max(y0 + ledH / 2, (y0 + 0.36 * H) / 2);
   for (const f of shots) f.plain = !drones.setText(f.key, f.L, lf, LW, W / 2, sy, f.color);
+  // 出し始めた後は、画面の向きなどで場面の数が変わっても時刻を動かさない
+  if (view().G < panelAt()) lapWait = Math.max(0, tm.giftTap.signature + shots.reduce((s, f) => s + f.hold, 0) + tm.droneShow.morph * (shots.length - 1) - tm.giftTap.panel);
   drones.arrange(shots); ui.signature.style.top = px(sy);
 
   const wasHidden = ui.panel.hidden; ui.panel.hidden = false; const panelH = showPanel() ? ui.panel.offsetHeight : 0; ui.panel.hidden = wasHidden;
   const pct = (n) => (n / H) * 100, sigBottom = pct(sy + ledH / 2), textHalf = ledW / 2, sigLeft = 50 - (ledW / 2 / W) * 100;
   const rootY = panelH ? Math.min(85, 100 - pct(panelH) + 2) : 88, starY = Math.min(Math.max(41, sigBottom + 5.5), rootY - 16);
   geo = { W, H, panelH };
-  const moonR = narrow ? 0 : 5.6 * (H / W) + 3.2;
+  const moonR = narrow ? 0 : 5.6 * (H / W) + 6.2;
   stage.resize(W, H, devicePixelRatio || 1, { starY, rootY, sigBottom, sigLeft, moonX: narrow ? 17 : clamp(Math.min(33, 50 - (textHalf / W) * 100 - moonR), 5.5, 33), moonY: narrow ? sigBottom + 7 : 19 });
 }
 let pending = 0;
@@ -185,7 +189,7 @@ function paint() {
   const now = G < 0 ? null : drones.showing(G, tm), f = now && shots[now.i]; ui.signature.classList.toggle('plain', !!f?.plain);
   if (f?.plain) { ui.signature.textContent = f.L.lines.join('\n'); ui.signature.style.fontSize = f.L.size + 'px'; }
   ui.signature.style.opacity = f?.plain ? now.a * smooth(G, g.signature - 420, g.signature - 20) : 0;
-  if (!ui.panel.hidden) { const k = reduced ? 1 : smooth(G, g.panel, g.panelReady); ui.panel.style.transform = k >= 1 ? 'none' : `translateY(${(1 - k) * (panelH + 4)}px)`; ui.panel.style.opacity = reduced ? smooth(G, g.panel, g.panelReady) : 1; }
+  if (!ui.panel.hidden) { const k = reduced ? 1 : smooth(G, panelAt(), readyAt()); ui.panel.style.transform = k >= 1 ? 'none' : `translateY(${(1 - k) * (panelH + 4)}px)`; ui.panel.style.opacity = reduced ? smooth(G, panelAt(), readyAt()) : 1; }
 }
 function step(dt) {
   clock.now += dt;
@@ -276,4 +280,4 @@ const wire = () => { stage.onBurst = () => audio.effect('firework'); };
 }
 
 // 確認用。?debug を付けたときだけ、時計を手動で進められる。
-if (query.has('debug')) window.__xmas = { get state() { return state; }, get view() { return view(); }, get stage() { return stage; }, get shots() { return shots; }, get showing() { return drones.showing(view().G, tm); }, drones, audio, clock, config, get card() { return card; }, get received() { return received; }, hold: (on = true) => { manual = on; }, step: (ms, slice = 50) => { for (let t = ms; t > 0; t -= slice) step(Math.min(slice, t)); return state; } };
+if (query.has('debug')) window.__xmas = { get state() { return state; }, get view() { return view(); }, get stage() { return stage; }, get shots() { return shots; }, get readyAt() { return readyAt(); }, get showing() { return drones.showing(view().G, tm); }, drones, audio, clock, config, get card() { return card; }, get received() { return received; }, hold: (on = true) => { manual = on; }, step: (ms, slice = 50) => { for (let t = ms; t > 0; t -= slice) step(Math.min(slice, t)); return state; } };
