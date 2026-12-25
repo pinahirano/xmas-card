@@ -1,6 +1,6 @@
 // 全体の進行。時計を1つだけ持ち、状態と経過ミリ秒からすべての見た目を決める。
 import { loadConfig, fill } from './config.js';
-import { readCard } from './share.js';
+import { cardId, fetchCard, readCard } from './share.js';
 import { CardAudio } from './audio.js';
 import { Editor, errorText, guardIme } from './editor.js';
 import { layoutText, layoutMessage } from './lettering.js';
@@ -249,11 +249,14 @@ ui.panel.addEventListener('submit', (e) => {
 ui.previewBack.addEventListener('click', () => { audio.stop(); previewed = true; editor.load(draft); ui.app.inert = true; editor.show(); });
 
 /* ---------- 起動 ---------- */
-function receive() {
-  const r = readCard(location.hash, config);
+let asked = 0;
+/** 戻り値: 出すべき知らせの文言名（なければ空）。待つ間に別のリンクへ移ったら null。 */
+async function receive() {
+  const mine = ++asked, id = cardId(location.hash), r = id ? await fetchCard(id, config) : readCard(location.hash, config);
+  if (mine !== asked) return null;
   if (r?.card) locale = r.locale;
   received = r?.card ?? config.card;
-  return r?.error;
+  return r?.offline ? 'loadFailed' : r?.error ? 'invalidLink' : '';
 }
 async function createStage() {
   const force2d = query.has('simple');
@@ -273,16 +276,16 @@ const wire = () => { stage.onBurst = () => audio.effect('firework'); };
 
 {
   ui.loading.querySelector('b').textContent = copy().loadingLabel;
-  const bad = receive();
+  const job = receive();          // 保存先への問い合わせは、描画の準備と並行して進める
   await new Promise((r) => setTimeout(r, 30));          // 読み込み表示を先に描かせる
-  stage = await createStage(); wire(); card = received;
+  stage = await createStage(); const bad = await job; wire(); card = received;
   await Promise.race([document.fonts?.ready, new Promise((r) => setTimeout(r, 1500))]);
   audio.open(card.musicId); applyText(); layout(); await stage.prepare(); stage.reset(); stage.render(view());
   ui.stage.addEventListener('webglcontextlost', async (e) => {
     e.preventDefault(); const next = await simpleStage(); stage = next; wire(); applyText(); layout(); if (clock.s0 >= 0) stage.starTapped(view());
   });
-  last = performance.now(); open(received); if (bad) toast(copy().invalidLink);
-  addEventListener('hashchange', () => { const err = receive(); editor.hide(); ui.app.inert = false; previewed = false; ui.newSender.value = ''; open(received); if (err) toast(copy().invalidLink); });
+  last = performance.now(); open(received); if (bad) toast(copy()[bad]);
+  addEventListener('hashchange', async () => { const err = await receive(); if (err === null) return; editor.hide(); ui.app.inert = false; previewed = false; ui.newSender.value = ''; open(received); if (err) toast(copy()[err]); });
   reducedQuery.addEventListener?.('change', () => location.reload());
   requestAnimationFrame(frame);
 }

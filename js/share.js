@@ -72,7 +72,7 @@ export function cardUrl(card, locale) {
 /** リンクの後ろに付いた句点・空白・追跡用の文字（&fbclid=… など）を除いて読む。
     戻り値: null（カード指定なし） / { error:true } / { card, locale } */
 export function readCard(hash, config) {
-  if (!hash.startsWith('#card=')) return null;
+  if (!hash.startsWith('#card=')) return hash.length > 1 ? { error: true } : null;      // 番号が途中で切れたリンクなど
   let raw = hash.slice(6); try { raw = decodeURIComponent(raw); } catch { /* そのまま読む */ }
   if (!raw.trim()) return null;
   const head = (t) => t.match(/^[A-Za-z0-9_-]*/)[0], a = head(raw.trimStart()), b = head(raw.replace(/\s+/g, ''));
@@ -82,7 +82,14 @@ export function readCard(hash, config) {
 function parseCard(s, config) {
   try {
     if (!s || s.length > MAX_LENGTH) throw 0;
-    const d = s[0] === '2' ? decodeShort(s) : decodeLong(s);
+    return checkCard(s[0] === '2' ? decodeShort(s) : decodeLong(s), config);
+  } catch {
+    return { error: true };
+  }
+}
+/** 中身がカードとして正しいかを確かめる。リンクから読んだものにも、保存先から届いたものにも使う。 */
+function checkCard(d, config) {
+  try {
     if (!d || typeof d !== 'object' || !sameKeys(d, ['version', 'locale', 'card']) || d.version !== 1) throw 0;
     if (typeof d.locale !== 'string' || !Object.hasOwn(config.copy, d.locale)) throw 0;
     // 以前のカードに入っている「結びの言葉」は使わずに読み飛ばす
@@ -102,4 +109,38 @@ function parseCard(s, config) {
   } catch {
     return { error: true };
   }
+}
+
+/* ---------- 番号だけのリンク（#k7Qm2XpA） ----------
+   内容は保存先（config.log.url）にあり、リンクには8文字の番号だけが入る。 */
+const ID = /^[A-Za-z0-9]{8}$/;
+export function cardId(hash) {
+  let raw = hash.slice(1); try { raw = decodeURIComponent(raw); } catch { /* そのまま読む */ }
+  return raw.trimStart().match(/^([A-Za-z0-9]{8})(?![A-Za-z0-9_=-])/)?.[1] ?? null;
+}
+async function call(url, options, ms) {
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), ms);
+  try {
+    const res = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', signal: stop.signal, ...options });
+    const d = res.ok ? await res.json() : null; if (d?.ok !== true) throw new Error('保存先から正しい返事がありません');
+    return d;
+  } finally { clearTimeout(timer); }
+}
+/** 保存できたときだけリンクを返す。できなければ例外。 */
+export async function saveCard(card, locale, music, config) {
+  const { recipient, sender, title, message, musicId } = card;
+  const d = await call(config.log.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ card: { recipient, sender, title, message, musicId }, locale, music }) }, 20000);
+  if (!ID.test(d.id)) throw new Error('番号が正しくありません');
+  const u = new URL(location.href); u.search = ''; u.hash = d.id; return u.href;
+}
+/** 戻り値: { card, locale } / { error:true }（番号がない・停止中） / { offline:true }（通信できない） */
+export async function fetchCard(id, config) {
+  if (!config.log.url) return { error: true };
+  for (let i = 0; i < 2; i++) {
+    try {
+      const d = await call(`${config.log.url}?id=${id}`, {}, 12000);
+      return d.found ? checkCard({ version: 1, locale: d.locale, card: d.card }, config) : { error: true };
+    } catch { /* もう一度だけ試す */ }
+  }
+  return { offline: true };
 }
