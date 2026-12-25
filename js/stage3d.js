@@ -5,7 +5,8 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { TREE, STAR_TOP, STAR_REST, BOX, FOV, clamp, lerp, prog, smooth, smoother, rng, treeRadius, orbit, starIdle, starPath, basis, unproject, solveShots, cameraPose, meteor } from './shots.js';
+import { TREE, STAR_TOP, STAR_REST, BOX, FOV, clamp, lerp, prog, smooth, smoother, rng, treeRadius, orbit, starIdle, starPath, basis, unproject, solveShots, cameraPose, meteor, GIFTS, SLEIGH_Z, FALL, project, sleigh, giftAt, dropAt } from './shots.js';
+import { buildSanta } from './santa.js';
 import { drawTag } from './lettering.js';
 
 const V3 = THREE.Vector3;
@@ -82,7 +83,7 @@ export class Stage3D {
 
   build() {
     this.glow = glowTexture(); this.flare = flareTexture();
-    this.buildEnvironment(); this.buildSky(); this.buildLand(); this.buildTree(); this.buildStar(); this.buildGifts(); this.buildParticles(); this.buildFireworks();
+    this.buildEnvironment(); this.buildSky(); this.buildLand(); this.buildTree(); this.buildStar(); this.buildGifts(); this.buildSleigh(); this.buildParticles(); this.buildFireworks();
   }
 
   sprite(tex, color, k = 1, opt = {}) {
@@ -400,8 +401,9 @@ export class Stage3D {
       const lid = Math.min(0.24, h * 0.24);
       box(w, h - lid, d, m, (h - lid) / 2, g); box(w * 1.06, lid, d * 1.06, m, h - lid / 2, g);
       box(w * 0.15, h + 0.012, d * 1.075, band, h / 2 + 0.004, g); box(w * 1.075, h + 0.01, d * 0.15, band, h / 2 + 0.003, g);
-      const b = this.bow(band, k); b.position.y = h + 0.01; g.add(b); scene.add(g);
+      const b = this.bow(band, k); b.position.y = h + 0.01; g.add(b); scene.add(g); this.boxes.push(g);
     };
+    this.boxes = [];
     plain(2.95, 4.35, 0.3, 0.72, 0.66, 0.72, 0xe9edf5, red, 0.62);
     plain(3.6, 3.15, -0.2, 0.92, 1.85, 0.92, 0x152a78, silver, 0.85);
     plain(4.75, 3.95, 0.24, 1.2, 1.0, 1.1, 0xae1322, gold, 0.95);
@@ -415,7 +417,8 @@ export class Stage3D {
       }
     });
     const side = (u, v) => { const t = paper.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(u, v); t.needsUpdate = true; return new THREE.MeshStandardMaterial({ map: t, roughness: 0.42, envMapIntensity: 0.9 }); };
-    const G = new THREE.Group(); G.position.set(BOX.x, 0.02, BOX.z); G.rotation.y = BOX.ry; scene.add(G); this.giftGroup = G;
+    const G = new THREE.Group(); G.position.set(BOX.x, 0.02, BOX.z); G.rotation.y = BOX.ry; scene.add(G); this.giftGroup = G; this.boxes.unshift(G);
+    this.boxes.forEach((b) => { b.userData.y = b.position.y; b.rotation.order = 'YXZ'; });
     const lidH = 0.25, bodyH = BOX.h - lidH, { w, d } = BOX;
     this.innerMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
     const sm = [side(0.75, 0.55), side(0.75, 0.55), this.innerMat, side(1, 1), side(1, 0.55), side(1, 0.55)];
@@ -445,6 +448,43 @@ export class Stage3D {
         gl_FragColor=vec4(mix(vec3(1.,.63,.22),vec3(1.,.9,.66),exp(-x*x*5.)*exp(-v.y*2.))*k*s*uK,1.);${OUT}}`,
     }));
     this.beam.scale.set(8.5, 15, 1); this.beam.position.set(BOX.x, bodyH, BOX.z); scene.add(this.beam);
+  }
+
+  buildSleigh() {
+    this.santa = buildSanta(merge, this.glow); this.santa.root.scale.setScalar(1.15); this.santa.root.visible = false; this.scene.add(this.santa.root);
+    const rnd = rng(58), n = (k, f) => Float32Array.from({ length: k }, f);
+    const dot = `varying vec4 c;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;gl_FragColor=vec4(c.rgb*c.a*(exp(-r*r*9.)*1.3+.22*(1.-r)),1.);${OUT}}`;
+    // ソリの後ろに残る金色の光
+    const TN = 700; this.sledN = TN; this.sledS = { value: -1 };
+    this.sled = this.points({ position: [new Float32Array(TN * 3), 3], aV: [n(TN * 3, () => rnd() - 0.5), 3], aE: [new Float32Array(TN), 1], aS: [n(TN, rnd), 1] }, { uS: this.sledS }, `
+      attribute vec3 aV;attribute float aE,aS;uniform float uS,uPx;varying vec4 c;
+      void main(){float a=(uS-aE)*.001,L=.7+aS*1.3;float k=a<0.?0.:max(0.,1.-a/L);vec3 p=position+aV*(.35+a*.8)+vec3(0.,-.35*a*a,0.);
+      vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=k>0.?projectionMatrix*m:vec4(9.,9.,9.,1.);
+      gl_PointSize=max(uPx*mix(.06,.17,aS*aS)*(.4+.6*k)/-m.z,1.5);c=vec4(mix(vec3(1.,.55,.15),vec3(1.,.9,.6),k),k*k*(1.+.8*sin(a*28.*(.5+aS)+aS*60.)));}`, dot);
+    this.sled.renderOrder = 3; this.sled.visible = false;
+    // 着地で舞う雪
+    const PN = 46, o = [], v = [], id = []; GIFTS.forEach((g, i) => { for (let k = 0; k < PN; k++) { const a = rnd() * 6.283, r = 0.45 + rnd() * 0.35; o.push(g.x + Math.cos(a) * r, 0.08, g.z + Math.sin(a) * r); v.push(Math.cos(a) * (0.6 + rnd() * 1.5), 0.8 + rnd() * 1.7, Math.sin(a) * (0.6 + rnd() * 1.5)); id.push(i); } });
+    this.puffA = { value: new THREE.Vector4(-1, -1, -1, -1) };
+    this.puff = this.points({ position: [o, 3], aV: [v, 3], aI: [id, 1] }, { uA: this.puffA }, `
+      attribute vec3 aV;attribute float aI;uniform vec4 uA;uniform float uPx;varying float a;
+      void main(){float t=(aI<.5?uA.x:aI<1.5?uA.y:aI<2.5?uA.z:uA.w)*.001;float k=t<0.?0.:max(0.,1.-t/.85);vec3 p=position+aV*t*.8+vec3(0.,-2.1*t*t,0.);
+      vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=k>0.?projectionMatrix*m:vec4(9.,9.,9.,1.);gl_PointSize=max(uPx*(.13+.3*t)/-m.z,1.5);a=k*.6;}`,
+      `varying float a;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(.9,.95,1.,a*smoothstep(1.,.1,r));${OUT}}`, { blending: THREE.NormalBlending });
+    this.puff.renderOrder = 5; this.puff.visible = false;
+  }
+
+  /** サンタの通過と、箱の落下。箱は着地するまで置かれていない。 */
+  updateSanta(v) {
+    const { S, now } = v, { tm, ext, reduced } = this, st = tm.starTap, c = S < 0 || reduced ? null : sleigh(S, tm, ext), r = this.santa.root;
+    r.visible = !!c; if (c) { r.position.set(c.x, c.y, c.z); r.rotation.z = c.pitch * 0.55; this.santa.animate(S); }
+    this.sled.visible = !reduced && S >= st.santa && S < st.santaGone + 2200; this.sledS.value = S;
+    const ages = [0, 0, 0, 0]; let key = '';
+    this.boxes.forEach((b, i) => {
+      const g = S < 0 ? null : giftAt(i, S, tm, ext, reduced); b.visible = !!g; ages[i] = g && !reduced ? g.age : -1; key += g?.k === 1 ? (g.age > 430 ? 2 : 1) : 0; if (!g) return;
+      const q = g.squash; b.position.set(g.x, g.y + b.userData.y, g.z); b.rotation.set(g.spin * 0.5, GIFTS[i].ry + g.spin, g.spin * 0.7); b.scale.set(g.scale * (1 + q * 0.5), g.scale * (1 - q), g.scale * (1 + q * 0.5)); b.updateMatrixWorld();
+    });
+    this.puffA.value.set(...ages); this.puff.visible = !reduced && ages.some((a) => a >= 0 && a < 900);
+    if (key !== this.shadowKey) { this.shadowKey = key; this.renderer.shadowMap.needsUpdate = true; }
   }
 
   points(attrs, uniforms, vertexShader, fragmentShader, opt = {}) {
@@ -530,6 +570,11 @@ export class Stage3D {
     const aspect = w / h;
     this.camera.aspect = aspect; this.camera.updateProjectionMatrix();
     this.shots = solveShots(aspect, final);
+    // サンタが現れる位置と去る位置を、画面のすぐ外に決める
+    const edge = (goal, a, b) => { for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (project(this.shots.C, aspect, [m, 6.5, SLEIGH_Z])[0] < goal) a = m; else b = m; } return a; };
+    this.ext = [edge(0, -60, 0) - 7.2, edge(100, 0, 60) + 3.2];
+    { const { santa, santaGone } = this.tm.starTap, p = this.sled.geometry.attributes.position, e = this.sled.geometry.attributes.aE;
+      for (let i = 0; i < this.sledN; i++) { const t = lerp(santa, santaGone - 1, i / this.sledN), c = sleigh(t, this.tm, this.ext); p.setXYZ(i, c.x - 1.5, c.y + 0.1, c.z); e.setX(i, t); } p.needsUpdate = e.needsUpdate = true; }
     const F = this.shots.F;
     const moonAt = unproject(F, aspect, final.moonX, final.moonY, 430);
     this.moon.position.set(...moonAt); this.moon.lookAt(...basis(F).pos);
@@ -594,7 +639,7 @@ export class Stage3D {
     camera.position.set(...b.pos); camera.lookAt(b.pos[0] + b.f[0], b.pos[1] + b.f[1], b.pos[2] + b.f[2]); camera.updateMatrixWorld();
     this.snowC.value.set(b.pos[0] + b.f[0] * 21, Math.max(b.pos[1] + 4, 9), b.pos[2] + b.f[2] * 21);
 
-    this.updateStar(v, pose); this.updateGift(v, pose); this.updateFireworks(v);
+    this.updateSanta(v); this.updateStar(v, pose); this.updateGift(v, pose); this.updateFireworks(v);
     this.updateMeteor(now, pose, b);
 
     const lit = S < 0 ? 0 : prog(S, st.lift, st.arrive);

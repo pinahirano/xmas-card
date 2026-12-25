@@ -4,11 +4,11 @@ import DEFAULTS from './default-config.js';
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const isObj = (o) => o !== null && typeof o === 'object' && !Array.isArray(o);
 const isNum = (n) => typeof n === 'number' && Number.isFinite(n);
-const START_ON = ['starTap', 'giftTap', 'signature'];
+const START_ON = ['starTap', 'starGlow', 'giftTap', 'signature'];
 const EFFECTS = ['starTap', 'lights', 'starCrown', 'giftTap', 'signature', 'firework'];
 const TIMING = {
   scene: ['intro', 'closeUp'],
-  starTap: ['lift', 'arrive', 'crown', 'pushToGift', 'giftReady'],
+  starTap: ['lift', 'arrive', 'crown', 'santa', 'santaGone', 'pushToGift', 'giftReady'],
   giftTap: ['firstLaunch', 'firstBurst', 'beamOff', 'frameSet', 'signature', 'greeting', 'panel', 'panelReady'],
 };
 export const CARD_KEYS = ['sender', 'title', 'message', 'musicId'];

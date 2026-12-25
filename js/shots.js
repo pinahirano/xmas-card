@@ -3,6 +3,9 @@ export const TREE = { baseY: 0.95, height: 9.4, radius: 3.45, clearance: 0.6, tu
 export const STAR_TOP = TREE.baseY + TREE.height + 0.5;
 export const STAR_REST = [-0.8, 1.05, 4.75];
 export const BOX = { x: 1.4, y: 0, z: 4.2, w: 1.5, h: 1.05, d: 1.15, ry: -0.24 };
+/** 箱の置き場所。0 は緑色の箱。サンタが左から順に落としていく。 */
+export const GIFTS = [{ x: BOX.x, z: BOX.z, ry: BOX.ry }, { x: 2.95, z: 4.35, ry: 0.3 }, { x: 3.6, z: 3.15, ry: -0.2 }, { x: 4.75, z: 3.95, ry: 0.24 }];
+export const SLEIGH_Z = 4.7, FALL = 820;
 export const FOV = 36;
 const TAN = Math.tan((FOV * Math.PI) / 360);
 
@@ -41,6 +44,38 @@ export function starPath(s, from, tm) {
     lerp(from[1] + 0.18, o[1], k) + bell * 0.75,
     lerp(from[2], o[2], k) + (o[2] / r) * bell * 1.7,
   ];
+}
+
+/* ---------- サンタ ----------
+   画面外から近づき、箱の上をゆっくり進みながら落とし、速度を上げて画面外へ去る。
+   ext = [入る側の x, 去る側の x]（画面の外）。 */
+const ZONE = [-0.3, 4.1];
+const zone = (tm) => { const { santa, santaGone } = tm.starTap, L = santaGone - santa; return [santa + L * 0.32, santa + L * 0.68]; };
+export function sleigh(s, tm, ext) {
+  const { santa, santaGone } = tm.starTap; if (s < santa || s >= santaGone) return null;
+  const at = (t) => {
+    const [a, b] = zone(tm), v = (ZONE[1] - ZONE[0]) / (b - a);
+    if (t < a) { const q = a - t, L = a - santa; return [ZONE[0] - v * q - (ZONE[0] - ext[0] - v * L) * (q / L) ** 2, 5.2 + 2.2 * (q / L) ** 2]; }
+    if (t > b) { const q = t - b, L = santaGone - b; return [ZONE[1] + v * q + (ext[1] - ZONE[1] - v * L) * (q / L) ** 2, 5.2 + 4 * (q / L) ** 2]; }
+    return [ZONE[0] + v * (t - a), 5.2];
+  };
+  const p = at(s), q = at(s + 20);
+  return { x: p[0], y: p[1] + 0.1 * Math.sin((s - santa) * 0.0042), z: SLEIGH_Z, pitch: Math.atan2(q[1] - p[1], q[0] - p[0]) };
+}
+/** 箱 i を手放す時刻 */
+export function dropAt(i, tm) { const [a, b] = zone(tm); return lerp(a, b, clamp((GIFTS[i].x - 1.25 - ZONE[0]) / (ZONE[1] - ZONE[0]))); }
+/** 箱 i の様子。null は見えない、k は落下の進み（0: ソリの上、1: 着地後）。age は着地からの時間。 */
+export function giftAt(i, s, tm, ext, reduced) {
+  const g = GIFTS[i];
+  if (reduced) return s < tm.starTap.santa ? null : { x: g.x, y: 0, z: g.z, k: 1, scale: 1, spin: 0, squash: 0, age: 1e6 };
+  if (s < tm.starTap.santa) return null;
+  const t0 = dropAt(i, tm), slot = [[-0.35, 0.95, 0.16], [-0.3, 0.95, -0.18], [-1.0, 1.0, -0.16], [-1.0, 1.05, 0.18]][i];
+  const on = (t) => { const c = sleigh(t, tm, ext); return [c.x + slot[0] * 1.15, c.y + slot[1] * 1.15, c.z + slot[2] * 1.15]; };
+  if (s < t0) { const [x, y, z] = on(s); return { x, y, z, k: 0, scale: 0.36, spin: 0, squash: 0, age: -1 }; }
+  const o = on(t0), k = clamp((s - t0) / FALL), age = s - t0 - FALL;
+  if (k < 1) return { x: lerp(o[0], g.x, 1 - (1 - k) ** 1.3), y: o[1] + 1.1 * k - (o[1] + 1.1) * k * k, z: lerp(o[2], g.z, smooth(k)), k, scale: lerp(0.36, 1, smooth(k, 0, 0.75)), spin: (1 - k) ** 1.4 * (i % 2 ? -2.4 : 2.4), squash: 0, age };
+  const b = clamp(age / 260), c = clamp((age - 260) / 160);
+  return { x: g.x, y: b < 1 ? 0.95 * b * (1 - b) : 0.22 * c * (1 - c), z: g.z, k: 1, scale: 1, spin: 0, squash: 0.16 * Math.exp(-age / 70) * Math.cos(age / 45), age };
 }
 
 /* ---------- カメラ ----------
@@ -104,10 +139,10 @@ export function solveShots(aspect, final) {
   const narrow = aspect < 1;
   // 木の横幅が画面に収まるよう、縦画面では高さの目標を下げる
   const maxH = 92 * aspect / 0.76;
-  const tree = (top, root, az, h) => {
+  const tree = (top, root, az, h, x = 50) => {
     const span = Math.min(root - top, maxH), cy = (root + top) / 2 + (root - top - span) * 0.18;
     return solve({ az, h, d: 24 }, aspect, [
-      { p: [0, STAR_TOP, 0], x: 50, y: cy - span / 2 }, { p: [0, 0, 0], x: 50, y: cy + span / 2 },
+      { p: [0, STAR_TOP, 0], x, y: cy - span / 2 }, { p: [0, 0, 0], x, y: cy + span / 2 },
     ]);
   };
   const boxC = [BOX.x, BOX.h * 0.55, BOX.z];
@@ -115,9 +150,11 @@ export function solveShots(aspect, final) {
   const corner = (sx, sz) => [BOX.x + (sx * BOX.w * cs + sz * BOX.d * sn) / 2, 0.5, BOX.z + (-sx * BOX.w * sn + sz * BOX.d * cs) / 2];
   const A = tree(15, 76, 0.42, 4.6);
   const B = solve({ az: 0, h: 2.7, d: 18 }, aspect, narrow
-    ? [{ p: STAR_REST, x: 29, y: 71 }, { p: boxC, x: 74, y: 71 }]
-    : [{ p: STAR_REST, x: 44, y: 76 }, { p: boxC, x: 60, y: 74 }]);
+    ? [{ p: STAR_REST, x: 38, y: 71 }, { p: boxC, x: 83, y: 71 }]
+    : [{ p: STAR_REST, x: 46, y: 76 }, { p: boxC, x: 62, y: 74 }]);
   const D = tree(17, 94, -0.05, 2.9);
+  // サンタが通る場面。4つの箱が落ちる右手前まで見えるよう、少し引いて右へ寄せる
+  const cSpan = narrow ? 0.8 * maxH : 71, C = tree(narrow ? 52 - cSpan * 0.55 : 14, narrow ? 52 + cSpan * 0.45 : 85, 0, 3.4, narrow ? 39 : 47);
   // 箱の幅は画面幅の約13％。横幅が狭い画面では、指で押しやすい大きさまで寄る。
   const boxW = narrow ? 34 : clamp(13.5 * (1.465 / aspect), 9, 17);
   const E = solve({ az: -0.46, h: 2.3, d: 17 }, aspect, [
@@ -125,14 +162,14 @@ export function solveShots(aspect, final) {
     { a: corner(-1, 1), b: corner(1, -1), width: boxW },
   ]);
   const F = tree(final.starY, final.rootY, 0, 3.4);
-  return { A, B, D, E, F };
+  return { A, B, C, D, E, F };
 }
 
 export const mixPose = (a, b, k) => ({ az: lerp(a.az, b.az, k), d: lerp(a.d, b.d, k), h: lerp(a.h, b.h, k), yaw: lerp(a.yaw, b.yaw, k), pitch: lerp(a.pitch, b.pitch, k) });
 
 /** 時計の値だけからカメラ姿勢を決める。v = { now, T, S, G, reduced } */
 export function cameraPose(shots, v, tm) {
-  const { A, B, D, E, F } = shots;
+  const { A, B, C, D, E, F } = shots;
   const { closeUp } = tm.scene, st = tm.starTap, gt = tm.giftTap;
   const intro = (t) => {
     if (v.reduced) return B;
@@ -148,6 +185,7 @@ export function cameraPose(shots, v, tm) {
     const from = intro(v.tapT + 380 * (1 - Math.exp(-v.S / 380)));
     const k1 = v.reduced ? +(v.S > st.lift) : smoother(v.S, st.lift * 0.4, lerp(st.arrive, st.crown, 0.4));
     p = mixPose(from, D, k1);
+    p = mixPose(p, C, v.reduced ? +(v.S > st.santa) : smoother(v.S, st.crown + 500, st.santa + 900));
     const k2 = v.reduced ? +(v.S > st.pushToGift) : smoother(v.S, st.pushToGift, st.giftReady);
     p = mixPose(p, E, k2);
   } else {
@@ -164,7 +202,7 @@ export function cameraPose(shots, v, tm) {
 export function reducedVeil(v, tm) {
   if (!v.reduced) return 0;
   const dip = (t, at) => (t < 0 ? 0 : clamp(1 - Math.abs(t - at) / 260));
-  return Math.max(v.G < 0 ? Math.max(dip(v.S, tm.starTap.lift), dip(v.S, tm.starTap.pushToGift)) : 0, dip(v.G, tm.giftTap.firstLaunch));
+  return Math.max(v.G < 0 ? Math.max(dip(v.S, tm.starTap.lift), dip(v.S, tm.starTap.santa), dip(v.S, tm.starTap.pushToGift)) : 0, dip(v.G, tm.giftTap.firstLaunch));
 }
 
 /**

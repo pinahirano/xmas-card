@@ -30,6 +30,7 @@ const cues = [
   ['S', () => 0, () => audio.cue('starTap')],
   ['S', () => tm.starTap.lift, () => audio.cue('lights')],
   ['S', () => tm.starTap.crown, () => audio.cue('starCrown')],
+  ['S', () => tm.starTap.santa, () => audio.cue('starGlow')],     // 頂上の星の強い光が収まり、サンタが現れるところ
   ['G', () => 0, () => audio.cue('giftTap')],
   ['G', () => tm.giftTap.signature, () => { audio.cue('signature'); ui.signatureText.hidden = false; }],
   ['G', () => tm.giftTap.greeting, () => { document.body.dataset.greet = ''; }],

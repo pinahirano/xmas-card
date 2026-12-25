@@ -53,10 +53,10 @@ export default {
   },
   "audio": {
     "enabled": true,
-    "startOn": "starTap",
+    "startOn": "starGlow",
     "volume": 0.45,
     "loop": true,
-    "fadeInMs": 700,
+    "fadeInMs": 150,
     "fadeOutMs": 450,
     "tracks": [
       {
@@ -100,8 +100,10 @@ export default {
       "lift": 500,
       "arrive": 4100,
       "crown": 4700,
-      "pushToGift": 6700,
-      "giftReady": 9200
+      "santa": 5900,
+      "santaGone": 11300,
+      "pushToGift": 11400,
+      "giftReady": 13600
     },
     "giftTap": {
       "firstLaunch": 1200,

@@ -1,5 +1,5 @@
 // 3D描画を使えない環境向けの簡易描画。操作と演出の順序は本編と同じ。
-import { TREE, STAR_TOP, BOX, lerp, prog, smooth, clamp, rng, treeRadius, starIdle, starPath, project, solveShots, cameraPose, meteor } from './shots.js';
+import { TREE, STAR_TOP, BOX, lerp, prog, smooth, clamp, rng, treeRadius, starIdle, starPath, project, solveShots, cameraPose, meteor, GIFTS, SLEIGH_Z, sleigh, giftAt } from './shots.js';
 import { drawTag } from './lettering.js';
 
 export class Stage2D {
@@ -13,7 +13,7 @@ export class Stage2D {
   async prepare() { try { await this.moon.decode(); } catch { /* 読めないときは月の光だけにする */ } }
   lower() { return false; }
   raise() { return false; }
-  resize(w, h, dpr, final) { Object.assign(this, { w, h, final }); this.dpr = Math.min(dpr, 2); this.c.width = w * this.dpr; this.c.height = h * this.dpr; this.asp = w / h; this.shots = solveShots(this.asp, final); }
+  resize(w, h, dpr, final) { Object.assign(this, { w, h, final }); this.dpr = Math.min(dpr, 2); this.c.width = w * this.dpr; this.c.height = h * this.dpr; this.asp = w / h; this.shots = solveShots(this.asp, final); const e = (goal, a, b) => { for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (project(this.shots.C, this.asp, [m, 6.5, SLEIGH_Z])[0] < goal) a = m; else b = m; } return a; }; this.ext = [e(0, -60, 0) - 7.2, e(100, 0, 60) + 3.2]; }
   setTag(l, n, s) { this.tagArt = drawTag(l, n, s, BOX.w * 0.9); }
   reset() { this.from = null; this.fw = []; this.nextFw = null; }
   starTapped(v) { this.from = starIdle(v.now); }
@@ -45,20 +45,44 @@ export class Stage2D {
     for (let k = 0; k < 9; k++) { const u = k / 9, y = TREE.baseY + u * TREE.height, R = treeRadius(u) * 1.08; const p = []; for (let i = 0; i <= 12; i++) p.push(P(lerp(-R, R, i / 12), y - (i % 2 ? 0 : 0.28), 0.1)); p.push(P(0, Math.min(STAR_TOP - 0.3, y + TREE.height * 0.24), 0)); poly(p, `rgb(${12 + lit * 14},${54 + k * 5 + lit * 14},${36 + k * 2})`); }
     for (const b of this.bulbs) { if (Math.cos(b.a) < -0.1) continue; const R = treeRadius(b.p), q = P(Math.sin(b.a) * R, TREE.baseY + 0.2 + b.p * TREE.height, Math.cos(b.a) * R), on = S < 0 ? 0 : smooth(S - lerp(st.lift, st.arrive, b.p), 0, 120); g.beginPath(); g.arc(...q, unit * 0.055, 0, 7); g.fillStyle = on ? b.c : '#2b3b33'; g.fill(); if (on) glow(...q, unit * 0.32, b.c, 0.7); }
 
-    const B = (x, y, z = 0.57) => { const c = Math.cos(BOX.ry), s = Math.sin(BOX.ry); return P(BOX.x + x * c + z * s, y, BOX.z - x * s + z * c); };
+    // 箱はサンタが落とすまで置かれていない
+    const at = GIFTS.map((_, i) => (S < 0 ? null : giftAt(i, S, tm, this.ext, this.reduced))), G0 = at[0] || { x: BOX.x, y: 0, z: BOX.z, scale: 1 }, q0 = G0.scale;
+    const B = (x, y, z = 0.57) => { const c = Math.cos(BOX.ry), s = Math.sin(BOX.ry); return P(G0.x + (x * c + z * s) * q0, G0.y + y * q0, G0.z + (z * c - x * s) * q0); };
     const rect = (x0, y0, x1, y1, c, z) => poly([B(x0, y0, z), B(x1, y0, z), B(x1, y1, z), B(x0, y1, z)], c);
-    for (const [x, W, Hh, c, e] of [[2.95, 0.72, 0.66, '#e4e9f3', '#b01024'], [3.6, 0.92, 1.85, '#1d3690', '#dfe6f2'], [4.75, 1.2, 1, '#b01c2a', '#f0b445']]) { const z = 3.8; poly([P(x - W / 2, 0, z), P(x + W / 2, 0, z), P(x + W / 2, Hh, z), P(x - W / 2, Hh, z)], c); poly([P(x - 0.07, 0, z), P(x + 0.07, 0, z), P(x + 0.07, Hh, z), P(x - 0.07, Hh, z)], e); }
+    for (const [i, x0, w0, h0, c, e] of [[1, 2.95, 0.72, 0.66, '#e4e9f3', '#b01024'], [2, 3.6, 0.92, 1.85, '#1d3690', '#dfe6f2'], [3, 4.75, 1.2, 1, '#b01c2a', '#f0b445']]) { const o = at[i]; if (!o) continue; const z = o.k === 1 ? 3.8 : o.z, x = x0 + o.x - GIFTS[i].x, W = w0 * o.scale, y = o.y, Hh = y + h0 * o.scale, n = 0.07 * o.scale; poly([P(x - W / 2, y, z), P(x + W / 2, y, z), P(x + W / 2, Hh, z), P(x - W / 2, Hh, z)], c); poly([P(x - n, y, z), P(x + n, y, z), P(x + n, Hh, z), P(x - n, Hh, z)], e); }
     const open = G < 0 ? 0 : smooth(G, 40, 350), leak = v.state === 'WAIT_GIFT' ? 0.5 + 0.5 * Math.sin(now * 0.0035) : 0, mouth = B(0, 0.85, 0);
     if (G >= 0 && G < gt.frameSet) { const k = open * (1 - smooth(G, gt.beamOff, gt.frameSet)), q = g.createLinearGradient(0, mouth[1], 0, mouth[1] - h * 0.6); q.addColorStop(0, `rgba(255,214,130,${0.8 * k})`); q.addColorStop(1, 'rgba(255,190,80,0)'); g.globalCompositeOperation = 'lighter'; poly([B(-0.6, 0.8), B(0.6, 0.8), [mouth[0] + h * 0.16, mouth[1] - h * 0.6], [mouth[0] - h * 0.16, mouth[1] - h * 0.6]], q); g.globalCompositeOperation = 'source-over'; }
+    if (at[0]) {
     poly([B(-0.75, 0), B(-0.75, 0.8), B(-0.75, 0.8, -0.57), B(-0.75, 0, -0.57)], '#084d28'); rect(-0.75, 0, 0.75, 0.8, '#0b6a37'); rect(-0.1, 0, 0.1, 0.8, '#f0b445');
     const T = this.tagArt; if (T) { const a = B(-T.w / 2, 0.36 + T.h / 2), b = B(T.w / 2, 0.36 - T.h / 2); g.drawImage(T.canvas, a[0], a[1], b[0] - a[0], b[1] - a[1]); }
     glow(...mouth, unit * (1 + open * 2), '#ffc060', leak * 0.5 + open * 0.8);
     const fly = G < 0 ? 0 : clamp(G / 1200); if (fly < 1) { const o = B(0, 0.8), dx = -fly * w * 0.3, dy = -fly * h * 0.4 - leak * unit * 0.08; g.save(); g.globalAlpha = 1 - fly; g.translate(o[0] + dx, o[1] + dy); g.rotate(-fly * 5); const W = B(0.8, 0.8)[0] - B(-0.8, 0.8)[0], q = unit * 0.27; g.fillStyle = '#0e7a40'; g.fillRect(-W / 2, -q, W, q); g.fillStyle = '#f0b445'; g.fillRect(-W * 0.07, -q, W * 0.14, q); g.strokeStyle = '#f0b445'; g.lineWidth = unit * 0.09; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * unit * 0.24, -q - unit * 0.14, unit * 0.24, unit * 0.13, s * -0.4, 0, 7); g.stroke(); } g.restore(); }
+    }
+    this.drawSleigh(S, P, glow);
     const a = B(-0.85, 1.6), b = B(0.85, 0); this.gift = { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, w: b[0] - a[0], h: b[1] - a[1] };
     if (!behind) drawStar();
     if (v.state === 'WAIT_STAR') { const k = (now % 2300) / 2300; g.globalAlpha = 1 - k; g.strokeStyle = '#8dff95'; g.lineWidth = 2; g.beginPath(); g.arc(sp[0], sp[1], unit * (0.6 + k), 0, 7); g.stroke(); g.globalAlpha = 1; }
     this.mouth = { x: mouth[0], y: mouth[1] };
     g.fillStyle = '#fff'; for (const [x, y, s] of this.flakes) { g.globalAlpha = 0.35 + s * 0.5; g.beginPath(); g.arc(((x + now * 0.000012 * (0.5 + s) + Math.sin(now * 0.0006 + s * 30) * 0.01) % 1) * w, ((y + now * 0.00005 * (0.5 + s)) % 1) * h, 0.8 + s * s * 2.4, 0, 7); g.fill(); } g.globalAlpha = 1;
+  }
+  drawSleigh(S, P, glow) {
+    const c = S < 0 || this.reduced ? null : sleigh(S, this.tm, this.ext); if (!c) return;
+    const { g } = this, k = 1.15, o = P(c.x, c.y, c.z), u = Math.abs(P(c.x, c.y + 1, c.z)[1] - o[1]) * k;
+    g.save(); g.translate(...o); g.rotate(-c.pitch * 0.55); g.scale(u, -u); g.lineCap = g.lineJoin = 'round';
+    const line = (p, col, w) => { g.beginPath(); p.forEach((q) => g.lineTo(...q)); g.strokeStyle = col; g.lineWidth = w; g.stroke(); }, oval = (x, y, a, b, col, r = 0) => { g.beginPath(); g.ellipse(x, y, a, b, r, 0, 7); g.fillStyle = col; g.fill(); };
+    line([[0.7, 0.95], [1.7, 0.75], [2.8, 0.75], [4.6, 0.75]], '#6b4226', 0.03);
+    for (const [i, x] of [2.75, 4.45].entries()) {
+      const w = S * 0.0115 + i * 1.6, y = 0.07 * Math.sin(w);
+      for (const [lx, ph] of [[0.36, 0], [0.3, 0.5], [-0.36, 2.9], [-0.42, 3.4]]) { const q = 0.12 + 0.75 * Math.sin(w + ph), kx = x + lx + Math.sin(q) * 0.36, ky = y + 0.5 - Math.cos(q) * 0.36; line([[x + lx, y + 0.5], [kx, ky], [kx - 0.16, ky - 0.24]], '#7d4e2c', 0.09); }
+      oval(x, y + 0.65, 0.52, 0.28, '#9a643a'); line([[x + 0.36, y + 0.72], [x + 0.62, y + 1.12]], '#9a643a', 0.24); oval(x + 0.76, y + 1.2, 0.22, 0.14, '#9a643a', -0.25);
+      line([[x + 0.6, y + 1.3], [x + 0.5, y + 1.6], [x + 0.62, y + 1.95]], '#e0c294', 0.05); line([[x + 0.5, y + 1.6], [x + 0.72, y + 1.72]], '#e0c294', 0.04); oval(x + 0.98, y + 1.15, 0.07, 0.07, i ? '#ff3a28' : '#231a18');
+    }
+    oval(-0.78, 1.2, 0.42, 0.46, '#96633a');
+    oval(0.12, 1.0, 0.38, 0.45, '#c8182e'); line([[0.12, 1.2], [0.34, 1.62 + 0.12 * Math.sin(S * 0.009)]], '#c8182e', 0.2); oval(0.15, 1.56, 0.23, 0.23, '#f0b894'); oval(0.22, 1.42, 0.2, 0.2, '#f6f7ff');
+    g.beginPath(); g.moveTo(-0.1, 1.7); g.lineTo(0.36, 1.7); g.lineTo(-0.1, 2.16); g.fillStyle = '#c8182e'; g.fill(); line([[-0.1, 1.7], [0.36, 1.7]], '#f6f7ff', 0.11); oval(-0.1, 2.16, 0.08, 0.08, '#f6f7ff');
+    g.beginPath(); g.moveTo(-1.25, 1.0); g.quadraticCurveTo(-1.32, 0.2, -0.75, 0.12); g.lineTo(0.75, 0.12); g.quadraticCurveTo(1.3, 0.2, 1.28, 0.78); g.quadraticCurveTo(1.05, 0.95, 0.92, 0.66); g.quadraticCurveTo(0.5, 0.42, -0.1, 0.5); g.quadraticCurveTo(-0.7, 0.6, -0.9, 1.05); g.closePath(); g.fillStyle = '#c3142a'; g.fill(); g.strokeStyle = '#f0b445'; g.lineWidth = 0.07; g.stroke();
+    line([[-1.35, -0.22], [1.2, -0.22], [1.6, 0.02], [1.56, 0.32]], '#f0b445', 0.07); line([[-0.7, -0.2], [-0.66, 0.14]], '#f0b445', 0.06); line([[0.65, -0.2], [0.62, 0.14]], '#f0b445', 0.06);
+    g.restore(); glow(o[0] + 5.43 * u, o[1] - 1.15 * u, u * 0.5, '#ff4030', 0.8);
   }
   fireworks(v, glow) {
     const { G } = v, gt = this.tm.giftTap; if (G < 0) return; this.nextFw ??= gt.firstLaunch;
