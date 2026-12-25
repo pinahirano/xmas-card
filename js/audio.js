@@ -47,7 +47,10 @@ export class CardAudio {
 
   load(src) {
     if (!this.buffers.has(src)) {
-      const p = this.fetch(src).then((b) => this.ctx.decodeAudioData(b.slice(0)));
+      const p = this.fetch(src).then((b) => new Promise((ok, no) => {
+        // 古い Safari は Promise を返さないので、コールバックで受け取る
+        this.ctx.decodeAudioData(b.slice(0), ok, (e) => no(e || new Error('decode')))?.catch?.(() => {});
+      }));
       p.catch((e) => { this.buffers.delete(src); console.warn('音声を読み込めません:', src, e.message); });
       this.buffers.set(src, p);
     }
@@ -60,19 +63,42 @@ export class CardAudio {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) { this.fail(); return; }
+      this.asMedia();
       try { this.ctx = new AC(); } catch { this.fail(); return; }
       this.master = this.ctx.createGain();
       this.master.gain.value = this.muted ? 0 : 1;
       this.master.connect(this.ctx.destination);
       this.ctx.onstatechange = () => this.onChange();
-      if (this.track) this.load(this.track.src).catch(() => {});
+      // すぐに使う短い効果音を先に読み込む
       for (const fx of Object.values(this.effects)) this.load(fx.src).catch(() => {});
+      if (this.track) this.load(this.track.src).catch(() => {});
+      // 操作の中で無音を1回鳴らし、iPhone の音声出力を開く
+      const s = this.ctx.createBufferSource(); s.buffer = this.ctx.createBuffer(1, 1, 22050); s.connect(this.ctx.destination); s.start();
     }
     this.applyRun();
   }
 
+  /**
+   * iPhone は Web Audio を「着信音」と同じ扱いにするため、消音モードだと鳴らない。
+   * 動画や音楽と同じ扱いに切り替える。切り替え機能のない iOS では、無音の <audio> を流し続けて同じ扱いにする。
+   */
+  asMedia() {
+    if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; return; } catch { /* 次の方法へ */ } }
+    if (!/iP(hone|ad|od)/.test(navigator.userAgent) && !(/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return;
+    const n = 8000, v = new DataView(new ArrayBuffer(44 + n)), str = (at, t) => [...t].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+    str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); str(36, 'data'); v.setUint32(40, n, true);
+    for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+    const el = this.silence = document.createElement('audio');
+    el.loop = true; el.setAttribute('playsinline', ''); el.src = URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' }));
+  }
+
+  /** 端末側の都合で止まった音を、画面に触れたときに再開する。 */
+  revive() { if (this.ctx && !this.running && !this.hidden && !this.muted) this.applyRun(); }
+
   applyRun() {
     if (!this.ctx) return;
+    if (this.silence) { if (this.hidden) this.silence.pause(); else this.silence.play()?.catch?.(() => {}); }
     const p = this.hidden ? this.ctx.suspend() : this.ctx.resume();
     p?.catch?.(() => {}).then?.(() => this.onChange());
   }
@@ -126,13 +152,15 @@ export class CardAudio {
     try {
       const buf = await this.load(fx.src);
       // 読み込みが間に合わなかった音を、場面が過ぎてから鳴らさない
-      if (session !== this.session || performance.now() - asked > 600 || this.ctx.state !== 'running') return;
+      // ただし長い効果音は、遅れた分だけ先へ進めた位置から鳴らして映像に合わせる
+      const late = performance.now() - asked, skip = late > 600 && buf.duration > 2.5 && late < 2500 ? late / 1000 : 0;
+      if (session !== this.session || (late > 600 && !skip) || this.ctx.state !== 'running') return;
       const src = this.ctx.createBufferSource();
       const g = this.ctx.createGain();
       src.buffer = buf;
       g.gain.value = fx.volume;
       src.connect(g).connect(this.master);
-      src.start();
+      src.start(0, skip);
       this.keep({ src, g });
     } catch { /* 効果音がなくても続ける */ }
   }

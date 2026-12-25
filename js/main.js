@@ -28,6 +28,7 @@ let state = 'LOAD', fired = new Set(), stage = null, manual = false, last = 0, u
 const panelAt = () => tm.giftTap.panel + lapWait, readyAt = () => tm.giftTap.panelReady + lapWait;
 const cues = [
   ['S', () => 0, () => audio.cue('starTap')],
+  ['S', () => tm.starTap.lift, () => audio.cue('lights')],
   ['S', () => tm.starTap.crown, () => audio.cue('starCrown')],
   ['G', () => 0, () => audio.cue('giftTap')],
   ['G', () => tm.giftTap.signature, () => { audio.cue('signature'); ui.signatureText.hidden = false; }],
@@ -221,6 +222,8 @@ function paintAudio() {
   const c = copy(); ui.audioBtn.hidden = !audio.available; ui.audioBtn.setAttribute('aria-pressed', String(audio.on)); ui.audioBtn.setAttribute('aria-label', audio.on ? c.audioOff : c.audioOn);
 }
 ui.audioBtn.addEventListener('click', () => audio.toggle());
+// iPhone では着信や画面ロックのあとに音が止まったままになることがある。次に画面へ触れたときに再開する
+for (const type of ['touchend', 'pointerup']) document.addEventListener(type, (e) => { if (!ui.audioBtn.contains(e.target)) audio.revive(); }, { capture: true, passive: true });
 function toast(text) { ui.toast.textContent = text; ui.toast.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => ui.toast.classList.remove('show'), 5000); }
 
 /* ---------- 作成と編集 ---------- */

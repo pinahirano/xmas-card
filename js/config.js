@@ -5,7 +5,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 const isObj = (o) => o !== null && typeof o === 'object' && !Array.isArray(o);
 const isNum = (n) => typeof n === 'number' && Number.isFinite(n);
 const START_ON = ['starTap', 'giftTap', 'signature'];
-const EFFECTS = ['starTap', 'starCrown', 'giftTap', 'signature', 'firework'];
+const EFFECTS = ['starTap', 'lights', 'starCrown', 'giftTap', 'signature', 'firework'];
 const TIMING = {
   scene: ['intro', 'closeUp'],
   starTap: ['lift', 'arrive', 'crown', 'pushToGift', 'giftReady'],

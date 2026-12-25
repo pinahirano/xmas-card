@@ -78,7 +78,14 @@ export default {
     ],
     "effects": {
       "starTap": null,
-      "starCrown": null,
+      "lights": {
+        "src": "./audio/lights.m4a",
+        "volume": 0.4
+      },
+      "starCrown": {
+        "src": "./audio/crown.m4a",
+        "volume": 0.4
+      },
       "giftTap": null,
       "signature": null,
       "firework": null
