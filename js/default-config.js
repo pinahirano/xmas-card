@@ -6,7 +6,7 @@ export default {
     "sender": "Pina",
     "title": "Merry Christmas",
     "message": "今年もお世話になりました",
-    "musicId": "silent"
+    "musicId": "jingle-bells-musicbox"
   },
   "copy": {
     "ja": {
@@ -59,6 +59,14 @@ export default {
     "fadeInMs": 700,
     "fadeOutMs": 450,
     "tracks": [
+      {
+        "id": "jingle-bells-musicbox",
+        "label": {
+          "ja": "ジングルベル（オルゴール）"
+        },
+        "src": "./audio/jingle-bells-musicbox.m4a",
+        "startSec": 0
+      },
       {
         "id": "silent",
         "label": {
