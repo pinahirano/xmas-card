@@ -15,7 +15,7 @@ export default {
       "loading": "🎄",
       "loadingLabel": "カードを準備しています",
       "introName": "{sender}",
-      "introLine": "Season's Greeting 🎄",
+      "introLine": "Season's Greetings 🎄",
       "giftLabel": "A Gift from",
       "giftName": "{sender}",
       "signature": "{sender}",
