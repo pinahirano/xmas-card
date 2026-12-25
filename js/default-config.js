@@ -48,7 +48,7 @@ export default {
       "manualCopy": "リンクを選択してコピーしてください。",
       "shareTitle": "{sender}さんからのカード",
       "logging": "リンクを作っています…",
-      "logFailed": "記録できなかったため、リンクを作れませんでした。通信状態を確認して、もう一度お試しください。",
+      "logFailed": "通信状態を確認して、もう一度お試しください。",
       "required": "{field}を入力してください。",
       "tooLong": "{field}は{max}文字以内にしてください。",
       "lineLimit": "{field}は{max}行以内にしてください。",

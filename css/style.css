@@ -98,7 +98,8 @@ button{cursor:pointer;background:none;border:0;touch-action:manipulation}
 #editor .primary{background:var(--button);border-color:transparent}
 #editor .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 #editor #edBack{border-color:transparent;color:#cfe0fb}
-#edStatus{font-weight:700;color:#aef0c4}
+/* 23文字までのお知らせを、狭い画面でも1行に収める */
+#edStatus{font-weight:700;color:#aef0c4;font-size:min(16px,calc((100vw - 40px)/23))}
 #edStatus:empty{display:none}
 
 #veil{position:fixed;inset:0;background:#050b1c;opacity:1;pointer-events:none;z-index:4}
